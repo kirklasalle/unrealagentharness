@@ -10,8 +10,7 @@ venv/
 env/
 .env
 
-# Nested external MCP monorepo & native build artifacts
-.mcp/
+# Native build artifacts
 native/ue1_469e_bridge/build/
 
 # Logs, databases and runtime artifacts

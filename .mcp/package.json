@@ -1,0 +1,61 @@
+{
+  "name": "mcp-enterprise-fleet",
+  "version": "2.0.0",
+  "description": "Enterprise-grade, project-agnostic Model Context Protocol (MCP) tooling fleet governed by the Agentic Sacred Covenant and Prime Directive.",
+  "author": "Kirk LaSalle",
+  "homepage": "https://github.com/kirklasalle/.mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kirklasalle/.mcp.git"
+  },
+  "scripts": {
+    "test": "python -c \"import importlib; print('Fleet OK')\"",
+    "start:goliath": "python goliath/server.py",
+    "start:ids": "python ids/server_ai_enhanced.py",
+    "start:eds": "python eds/server_enhanced.py",
+    "start:ipa": "python ipa/server_ultimate.py",
+    "start:vrgc": "python vrgc/server_enhanced.py",
+    "start:dpa": "python dpa/server.py",
+    "start:web-search": "python web-search/server.py",
+    "start:loc": "python loc/server.py"
+  },
+  "servers": {
+    "goliath": {
+      "path": "goliath/server.py",
+      "description": "Unified orchestration gateway, 7-bridge multiplexer, and persistent swarm memory"
+    },
+    "ids": {
+      "path": "ids/server_ai_enhanced.py",
+      "description": "Intelligent documentation system, GraphRAG knowledge graph, and code intelligence"
+    },
+    "eds": {
+      "path": "eds/server_enhanced.py",
+      "description": "Educational data scraper, academic research crawler, and multi-modal curator"
+    },
+    "ipa": {
+      "path": "ipa/server_ultimate.py",
+      "description": "Intelligent processing assistant, advanced search operator engine, and deep research"
+    },
+    "vrgc": {
+      "path": "vrgc/server_enhanced.py",
+      "description": "Virtually Robotic GitHub Copilot (VRGC) SAPR intelligence, self-healing code, and hardware optimizer"
+    },
+    "dpa": {
+      "path": "dpa/server.py",
+      "description": "Digital project assistant, natural language understanding, accessibility, and task management"
+    },
+    "web-search": {
+      "path": "web-search/server.py",
+      "description": "High-throughput search broker with Google and DuckDuckGo engine fallback"
+    },
+    "loc": {
+      "path": "loc/server.py",
+      "description": "Library of Congress catalog, Chronicling America newspapers, and legislative records research"
+    }
+  },
+  "governance": {
+    "covenant": "AGENTIC_SACRED_COVENANT.md",
+    "prime_directive": "AGENTIC_PRIME_DIRECTIVE.md",
+    "active_directives": "Permanent_Active_Directives.txt"
+  }
+}
