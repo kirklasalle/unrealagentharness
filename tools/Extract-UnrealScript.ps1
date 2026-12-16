@@ -1,7 +1,11 @@
 # Unreal Tournament & UTron Script Extractor
 # Uses UCC.exe batchexport to unpack all .uc classes from binary .u packages into directory trees.
 
-$SystemDir = Join-Path $PSScriptRoot "System"
+param(
+    [string]$RootDir = (Split-Path $PSScriptRoot -Parent)
+)
+
+$SystemDir = Join-Path $RootDir "System"
 $UccExe = Join-Path $SystemDir "UCC.exe"
 
 if (-not (Test-Path $UccExe)) {
@@ -51,7 +55,7 @@ Write-Host "=================================================" -ForegroundColor 
 Push-Location $SystemDir
 try {
     foreach ($pkg in $BasePackages) {
-        $targetDir = Join-Path $PSScriptRoot "$pkg\Classes"
+        $targetDir = Join-Path $RootDir "$pkg\Classes"
         if (-not (Test-Path $targetDir)) {
             New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
         }
@@ -64,7 +68,7 @@ try {
     Write-Host "=================================================" -ForegroundColor Cyan
 
     foreach ($pkg in $UTronPackages) {
-        $targetDir = Join-Path $PSScriptRoot "UTronProject\$pkg\Classes"
+        $targetDir = Join-Path $RootDir "UTronProject\$pkg\Classes"
         if (-not (Test-Path $targetDir)) {
             New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
         }
@@ -76,5 +80,5 @@ finally {
     Pop-Location
 }
 
-$totalUc = (Get-ChildItem -Path $PSScriptRoot -Recurse -Filter *.uc).Count
+$totalUc = (Get-ChildItem -Path $RootDir -Recurse -Filter *.uc).Count
 Write-Host "`n[SUCCESS] Extraction complete! Total extracted UnrealScript classes: $totalUc" -ForegroundColor Green

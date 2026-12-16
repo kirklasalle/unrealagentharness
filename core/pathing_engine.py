@@ -94,6 +94,8 @@ class PathingEngine:
         Returns:
             List of ACTOR ADD commands for PathNode placement.
         """
+        if int(spacing) <= 0:
+            raise ValueError(f"Path lattice spacing must be > 0 (got {spacing})")
         min_x, min_y, min_z, max_x, max_y, max_z = bounds
         z = z_floor if z_floor is not None else min_z
         node_class = self._nav_classes["PathNode"]
@@ -192,7 +194,8 @@ class PathingEngine:
         url_tag: str = "TeleporterA",
     ) -> List[str]:
         """
-        Generates a bidirectional Teleporter pair wired via matching URL properties.
+        Generates a bidirectional Teleporter pair.
+        Note: UnrealEd Exec `SET <Class>` mutates all instances globally, so callers/T3D import wire URL={url_tag}.
         """
         nav = self._nav_classes
         cmds = [
@@ -297,13 +300,17 @@ class PathingEngine:
     def generate_audit_commands(self) -> List[str]:
         """
         Generates a sequence of UnrealEd commands to:
-        1. Build paths
+        1. Build paths (`PATHS DEFINE` for UE2/UE2.5, `PATHS BUILD` for UE1)
         2. Run map check for orphaned nodes
         3. Select all navigation actors for inspection
         """
         nav = self._nav_classes
+        profile = self.config_mgr.get_active_engine_profile()
+        gen = str(profile.get("generation", "UE1")).upper()
+        eid = str(profile.get("id", "")).lower()
+        path_cmd = "PATHS DEFINE" if (gen in ("UE2", "UE2.0", "UE2.5") or "ut200" in eid) else "PATHS BUILD"
         return [
-            "PATHS BUILD",
+            path_cmd,
             "MAP CHECK",
             f"ACTOR SELECT OFCLASS CLASS={nav['PathNode']}",
         ]

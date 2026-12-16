@@ -2,11 +2,12 @@
 # Uses UCC.exe make to compile .uc source trees into binary .u packages.
 
 param(
-    [string]$Package = ""
+    [string]$Package = "",
+    [string]$RootDir = (Split-Path $PSScriptRoot -Parent)
 )
 
-$SystemDir = Join-Path $PSScriptRoot "System"
-$UTronSystemDir = Join-Path $PSScriptRoot "UTronProject\System"
+$SystemDir = Join-Path $RootDir "System"
+$UTronSystemDir = Join-Path $RootDir "UTronProject\System"
 $UccExe = Join-Path $SystemDir "UCC.exe"
 
 if (-not (Test-Path $UccExe)) {
@@ -14,7 +15,7 @@ if (-not (Test-Path $UccExe)) {
     exit 1
 }
 
-$BackupDir = Join-Path $PSScriptRoot "UTronProject\Backup_U_Files"
+$BackupDir = Join-Path $RootDir "UTronProject\Backup_U_Files"
 if (-not (Test-Path $BackupDir)) {
     New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
 }

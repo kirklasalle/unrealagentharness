@@ -73,6 +73,120 @@ class SkillGenesis:
                 {"category": "world_design", "reference": "Builderbutton_valley_01.jpg"},
             )
 
+        existing_moonbase = self.memory_engine.query_wisdom("moonbase_crater_synthesis", category="skill_world_design")
+        if not existing_moonbase:
+            self.distill_and_register_skill(
+                skill_name="moonbase_crater_synthesis",
+                category="world_design",
+                description="Synthesizes the Moonbase Crater orbital outpost world matching Builderbutton_moonbase_01.jpg with nebula/Earth skybox, crater rim peaks, geodesic command hub dome, 4 habitat arms, elevated starfighter landing pad, and industrial grating catwalk.",
+                parameters={
+                    "reference_image": "Builderbutton_moonbase_01.jpg",
+                    "skybox_z": 4096,
+                    "hub_dome": True,
+                    "habitat_arms": 4,
+                    "landing_pad": "east_starfighter_truss_pad",
+                },
+                command_template=[
+                    "MAP IMPORT FILE=\"MoonbaseCrater_Complete.t3d\"",
+                    "MAP REBUILD",
+                    "PATHS BUILD",
+                    "FLUSH",
+                ],
+                tags="moonbase,crater,orbital,dome,starfighter,spacefx,3d_printer",
+            )
+            self.memory_engine.record_graph_node(
+                "skill:moonbase_crater_synthesis",
+                "skill",
+                "Moonbase Crater World Synthesis",
+                {"category": "world_design", "reference": "Builderbutton_moonbase_01.jpg"},
+            )
+
+        existing_desert = self.memory_engine.query_wisdom("desert_ruins_synthesis", category="skill_world_design")
+        if not existing_desert:
+            self.distill_and_register_skill(
+                skill_name="desert_ruins_synthesis",
+                category="world_design",
+                description="Synthesizes the Desert Ruins sandstone canyon world matching Builderbutton_desert_01.jpg with isolated desert skybox, stepped East Pharaonic temple and twin staircases, foreground pavilion, arched north canyon aqueduct, 2-tier West colonnade galleries, and dual circular oasis water wells.",
+                parameters={
+                    "reference_image": "Builderbutton_desert_01.jpg",
+                    "skybox_z": 4608,
+                    "oasis_wells": 2,
+                    "temple_staircases": 2,
+                    "colonnade_tiers": 2,
+                },
+                command_template=[
+                    "MAP IMPORT FILE=\"DesertRuins_Complete.t3d\"",
+                    "MAP REBUILD",
+                    "PATHS BUILD",
+                    "FLUSH",
+                ],
+                tags="desert,ruins,canyon,temple,aqueduct,oasis,egypt,3d_printer",
+            )
+            self.memory_engine.record_graph_node(
+                "skill:desert_ruins_synthesis",
+                "skill",
+                "Desert Ruins World Synthesis",
+                {"category": "world_design", "reference": "Builderbutton_desert_01.jpg"},
+            )
+
+        existing_3dp = self.memory_engine.query_wisdom("unrealed_3d_printer_pipeline", category="skill_compilation")
+        if not existing_3dp:
+            self.distill_and_register_skill(
+                skill_name="unrealed_3d_printer_pipeline",
+                category="compilation",
+                description="Monolithic 3D-printer T3D synthesis, integer-grid watertight validation, deprecated texture aliasing, atomic MAP IMPORT compilation, and iterative log-driven self-healing loop.",
+                parameters={
+                    "integer_grid_enforcement": True,
+                    "zero_default_texture": True,
+                    "atomic_monolithic_import": True,
+                    "max_self_heal_passes": 3,
+                },
+                command_template=[
+                    "OBJ LOAD FILE=..\\Textures\\GenEarth.utx PACKAGE=GenEarth",
+                    "OBJ LOAD FILE=..\\Textures\\ShaneDay.utx PACKAGE=ShaneDay",
+                    "MAP IMPORT FILE=\"<World>_Complete.t3d\"",
+                    "MAP CHECK",
+                    "MAP REBUILD",
+                    "PATHS BUILD",
+                    "FLUSH",
+                ],
+                tags="3d_printer,watertight,t3d,compile,self_heal,ut99",
+            )
+            self.memory_engine.record_graph_node(
+                "skill:unrealed_3d_printer_pipeline",
+                "skill",
+                "UnrealEd 3D-Printer Monolithic Pipeline",
+                {"category": "compilation", "standard": "UAH-3DP-v1"},
+            )
+
+        existing_skybox = self.memory_engine.query_wisdom("ut99_skybox_showcase_generator", category="skill_world_design")
+        if not existing_skybox:
+            self.distill_and_register_skill(
+                skill_name="ut99_skybox_showcase_generator",
+                category="world_design",
+                description="Generates 5 UT99/GOTY Skybox Showcase environments (day, night, space, alien, hellfire) featuring an isolated panoramic SkyZone chamber, 1536x1536x128 observation deck, and sky-informed PlayerStart key/bounce/zenith lighting.",
+                parameters={
+                    "presets": ["day", "night", "space", "alien", "hellfire"],
+                    "platform_width": 1536,
+                    "platform_length": 1536,
+                    "platform_thickness": 128,
+                    "sky_informed_lighting": True,
+                },
+                command_template=[
+                    "MAP IMPORT FILE=\"SkyboxShowcase_<Preset>_Complete.t3d\"",
+                    "MAP REBUILD",
+                    "PATHS BUILD",
+                    "FLUSH",
+                ],
+                tags="skybox,skyzone,day,night,space,alien,hellfire,lighting,3d_printer",
+            )
+            self.memory_engine.record_graph_node(
+                "skill:ut99_skybox_showcase_generator",
+                "skill",
+                "UT99 5-Environment Skybox Showcase Generator",
+                {"category": "world_design", "presets": 5, "standard": "UAH-3DP-v1"},
+            )
+
     def record_skill_training_event(
         self,
         skill_name: str,

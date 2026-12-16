@@ -57,8 +57,106 @@
         "system_dir_exists": true,
         "editor_exe_exists": true,
         "game_exe_exists": true,
-        "last_checked": "2026-10-29 14:28:57",
-        "summary": "Verified: UnrealEd.exe ready in G:\\UnrealTournament\\System"
+        "last_checked": "2026-12-16 10:50:23",
+        "summary": "Verified: UnrealEd.exe ready in G:\\UnrealTournament\\System",
+        "ini_audit": {
+          "engine_id": "ut99_goty",
+          "ini_file": "G:\\UnrealTournament\\System\\UnrealTournament.ini",
+          "modified": false,
+          "isolated_mod_packages": [],
+          "isolated_server_packages": [],
+          "missing_packages": [],
+          "paths_reordered": false,
+          "user_ini_file": "G:\\UnrealTournament\\System\\User.ini",
+          "user_ini_modified": false,
+          "sanitized_user_player": false,
+          "supported_mods": {
+            "ut99_utron": {
+              "id": "ut99_utron",
+              "name": "UTron: Total Conversion Mod (UE1 / 469e)",
+              "installed": true,
+              "active": false,
+              "state": "READY (STANDBY)",
+              "found_packages": [
+                "UTronProject/System/UTron.u",
+                "UTronProject/System/UTronMenu.u",
+                "UTronProject/System/UTronBrowser.u",
+                "System/UTronMedia.u",
+                "System/UTronEditor.ini"
+              ]
+            },
+            "ut99_chaosut": {
+              "id": "ut99_chaosut",
+              "name": "ChaosUT: Evolution Mod (UE1 / 469e)",
+              "installed": false,
+              "active": false,
+              "state": "NOT INSTALLED",
+              "found_packages": []
+            },
+            "ut99_tacticalops": {
+              "id": "ut99_tacticalops",
+              "name": "Tactical Ops: Assault on Terror (UE1)",
+              "installed": false,
+              "active": false,
+              "state": "NOT INSTALLED",
+              "found_packages": []
+            },
+            "ut2004_utron2004": {
+              "id": "ut2004_utron2004",
+              "name": "UTron 2004 Mod (UE2.5)",
+              "installed": true,
+              "active": false,
+              "state": "READY (STANDBY)",
+              "found_packages": [
+                "UTron2004",
+                "System/UTron2004.u"
+              ]
+            }
+          }
+        },
+        "supported_mods": {
+          "ut99_utron": {
+            "id": "ut99_utron",
+            "name": "UTron: Total Conversion Mod (UE1 / 469e)",
+            "installed": true,
+            "active": false,
+            "state": "READY (STANDBY)",
+            "found_packages": [
+              "UTronProject/System/UTron.u",
+              "UTronProject/System/UTronMenu.u",
+              "UTronProject/System/UTronBrowser.u",
+              "System/UTronMedia.u",
+              "System/UTronEditor.ini"
+            ]
+          },
+          "ut99_chaosut": {
+            "id": "ut99_chaosut",
+            "name": "ChaosUT: Evolution Mod (UE1 / 469e)",
+            "installed": false,
+            "active": false,
+            "state": "NOT INSTALLED",
+            "found_packages": []
+          },
+          "ut99_tacticalops": {
+            "id": "ut99_tacticalops",
+            "name": "Tactical Ops: Assault on Terror (UE1)",
+            "installed": false,
+            "active": false,
+            "state": "NOT INSTALLED",
+            "found_packages": []
+          },
+          "ut2004_utron2004": {
+            "id": "ut2004_utron2004",
+            "name": "UTron 2004 Mod (UE2.5)",
+            "installed": true,
+            "active": false,
+            "state": "READY (STANDBY)",
+            "found_packages": [
+              "UTron2004",
+              "System/UTron2004.u"
+            ]
+          }
+        }
       }
     },
     "ut99_utron": {

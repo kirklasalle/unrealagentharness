@@ -62,33 +62,33 @@ When preparing or inspecting the Valley Fortress in UnrealEd, the standard 5-com
 
 ---
 
-### 2. Parallax Skybox Chamber
-* **Chamber**: Subtracted $1024 \times 1024 \times 1024$ cube at $(0, 0, 4608)$ isolated from the main play space.
-* **Actor**: `Engine.SkyZoneInfo` spawned at $(0, 0, 4608)$.
-* **Textures**: Alpine sky textures (`ShaneSky.DaySky1` / `GenFluid.pSky1`).
-* **Projection**: All upper ceiling surfaces of the main valley canyon are flagged with `FakeBackdrop` (`Flags=4194432` / `PF_FakeBackdrop | PF_Unlit`), projecting the celestial sky dome across the entire horizon.
+### 2. Parallax Skybox & Enclosure Volume
+* **Main Enclosure**: `ValleyMain` height raised to `max(height, 2816)` ($Z = -1024 \text{ to } +1792$) so all fortress citadel spires and conical roofs remain cleanly inside the carved volume.
+* **Skybox Chamber**: Subtracted $1024 \times 1024 \times 1024$ cube at $(0, 0, 4608)$ isolated from the main play space with `Engine.SkyZoneInfo`.
+* **Verified Textures**: `ShaneDay.Daysky` and `ShaneSky.STARS` (aliased safely away from deprecated `ShaneSky.DaySky1` / `ShaneSky.Stars1`), plus `SkyBox.utx`, `UTtech1.utx`, `GenEarth.utx`, `NaliCast.utx`, `GenFluid.utx`, and `ShaneChurch.utx`.
+* **Projection**: Upper ceiling surfaces of the main valley canyon use `PF_FakeBackdrop` (`Flags=4194432`), projecting the celestial sky dome across the horizon.
 
 ---
 
 ### 3. East Granite Bluff & Castle Fortress (The Red Circle in Reference)
 * **Sheer Granite Bluff**: Massive sheer rock promontory on the right side ($X = 896 \text{ to } 2304$) rising from river gorge depth ($Z = -896$) up to plateau elevation ($Z = +256$) textured with natural granite bedrock (`GenEarth.Rockfac1`, `Rock8`, `grasrok2`).
 * **Castle Keep & Bastions**: Perched directly atop the sheer rock cliff ($Z = +256 \text{ to } +1408$):
-  - Additive stone masonry keep ($1408 \times 1408 \times 512$) textured with `NaliCast.CasWAL` and `CasFLOR`.
-  - 4 Octagonal battle towers with parapet level and conical spires.
-  - Fortified arched gatehouse portal (`Ancient.Arch`, `Casdoor2`).
-  - Interior Great Hall armory sanctum with torches and weapons.
+  - Additive stone masonry keep textured with `NaliCast.CasWAL` and `CasFLOR`, interior vaulted `CastleCorridor`.
+  - Conical roofs (`Cone` primitive) capping `TowerNE`, `TowerSE`, `CitadelSpire`, and West cliff `MountainLookoutNW` / `MountainLookoutSW`.
+  - Fortified arched gatehouse portal (`Ancient.Arch`, `Casdoor2`) with timber deck accents (`ShaneChurch.Bwood`).
 
 ---
 
 ### 4. Dual Waterfalls (Exact Reference Placement)
-* **Waterfall 1 (Upper Deep Ravine)**: Located in the mid-ground left mountain cleft ($X = -1792, Y = -896$), cascading from mountain shelf ($Z = +512$) down into the river gorge with translucent sheets (`GenFluid.Water1`) and `WaterfallGlowUpper` shimmer light.
+* **Waterfall 1 (Upper Deep Ravine)**: Located in the mid-ground left mountain cleft ($X = -1792, Y = -896$), cascading from mountain shelf down into the river gorge with translucent sheets (`GenFluid.Water.Water1` / `GenFluid.Water.WaterSm`) and `WaterfallGlowUpper` shimmer light.
 * **Waterfall 2 (Lower Foreground Cliff)**: Located on the left foreground cliff face ($X = -1280, Y = +768$) plunging down into the river gorge beside the Lower Stone Bridge with `WaterfallGlowLower` shimmer light.
 
 ---
 
-### 5. Dual Bridges Over the Gorge
-* **Lower Grand Arched Stone Bridge**: Masonry bridge spanning the foreground chasm ($Y = +768$) with a wide stone arch rib and approach steps (`NaliCast.CasWAL`, `METTRIM1`).
-* **Upper Timber Drawbridge**: Suspended wooden bridge ($Y = 0$) connecting the west mountain trail directly across the deep abyss into the elevated castle gatehouse.
+### 5. Dual Bridges Over the Gorge (Watertight Grounding)
+* **Lower Grand Arched Stone Bridge**: Oriented strictly across the X-axis chasm ($X = -640 \text{ to } +640$), grounded all the way down to river gorge bedrock ($Z = -1280$), carved with `LowerStoneBridgeArchCut` (`Arch` primitive void) and joined by directional `Ramp_E` / `Ramp_W` approaches (`NaliCast.Floor.steps`).
+* **Upper Timber Drawbridge**: Suspended wooden bridge ($X = -192 \text{ to } +448$) meeting the grounded `WestCausewayShoulder` ($X = -992 \text{ to } -160$) flush with zero X-axis air gap into the East castle gatehouse.
+* **Monolithic Export**: Compiled alongside `ValleyActors.t3d` and `ValleyRockTerrace.t3d` (`detail_level="ultra"`) into a single watertight `ValleyFortress_Complete.t3d` for atomic 3D-printer `MAP IMPORT`.
 
 ---
 

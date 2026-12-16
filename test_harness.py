@@ -26,10 +26,20 @@ from core.logger import (
 
 
 class TestConfigManager(unittest.TestCase):
-    """Tests for the ConfigManager profile loading and switching."""
+    """Tests for the ConfigManager profile loading and switching (hermetic temp copy)."""
 
     def setUp(self):
-        self.cm = ConfigManager()
+        import shutil
+        import tempfile
+
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        self._tmp_cfg = Path(self._tmp_dir.name) / "config"
+        src_cfg = Path(__file__).resolve().parent / "config"
+        shutil.copytree(src_cfg, self._tmp_cfg)
+        self.cm = ConfigManager(config_dir=str(self._tmp_cfg))
+
+    def tearDown(self):
+        self._tmp_dir.cleanup()
 
     def test_active_engine_id_is_string(self):
         engine_id = self.cm.get_active_engine_id()
@@ -96,19 +106,30 @@ class TestConfigManager(unittest.TestCase):
         self.assertFalse(self.cm.set_active_engine_id("nonexistent_engine"))
 
     def test_verify_and_initialize_engine(self):
-        status = self.cm.verify_and_initialize_engine("ut99_goty", force_recheck=True)
-        self.assertIsInstance(status, dict)
-        self.assertTrue(status.get("initialized"))
-        self.assertIn("verified", status)
-        self.assertIn("summary", status)
-        self.assertTrue(self.cm.is_engine_initialized("ut99_goty"))
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as ut_td:
+            ut_root = Path(ut_td) / "UT"
+            ut_sys = ut_root / "System"
+            ut_sys.mkdir(parents=True)
+            (ut_sys / "UnrealEd.exe").write_text("", encoding="utf-8")
+            (ut_sys / "UnrealTournament.ini").write_text("[Engine.Engine]\n", encoding="utf-8")
+            prof = self.cm.engine_data["profiles"]["ut99_goty"]
+            prof["root_dir"] = str(ut_root)
+            prof["system_dir"] = str(ut_sys)
+            status = self.cm.verify_and_initialize_engine("ut99_goty", force_recheck=True)
+            self.assertIsInstance(status, dict)
+            self.assertTrue(status.get("initialized"))
+            self.assertIn("verified", status)
+            self.assertIn("summary", status)
+            self.assertTrue(self.cm.is_engine_initialized("ut99_goty"))
 
     def test_active_engine_persists_across_instances(self):
         original = self.cm.get_active_engine_id()
         self.cm.set_active_engine_id("ut2004")
 
-        # Create a fresh ConfigManager instance reading from disk
-        new_cm = ConfigManager()
+        # Create a fresh ConfigManager instance reading from the isolated test config dir
+        new_cm = ConfigManager(config_dir=str(self._tmp_cfg))
         self.assertEqual(new_cm.get_active_engine_id(), "ut2004")
 
         # Restore original
@@ -142,6 +163,147 @@ class TestConfigManager(unittest.TestCase):
         # Restore
         self.cm.set_active_engine_id("ut99_goty")
         llm._refresh_context()
+
+    def test_supported_mods_check_and_ini_editpackages_isolation(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cfg_dir = root / "config"
+            cfg_dir.mkdir(parents=True)
+            ut_root = root / "UT"
+            sys_dir = ut_root / "System"
+            utron_sys = ut_root / "UTronProject" / "System"
+            sys_dir.mkdir(parents=True)
+            utron_sys.mkdir(parents=True)
+
+            # Minimal core/base packages and UTron mod files
+            for pkg in ("Core", "Engine", "Editor", "Botpack"):
+                (sys_dir / f"{pkg}.u").write_text("", encoding="utf-8")
+            (sys_dir / "UnrealEd.exe").write_text("", encoding="utf-8")
+            (sys_dir / "UTronEditor.ini").write_text("[Engine.Engine]\n", encoding="utf-8")
+            (utron_sys / "UTron.u").write_text("", encoding="utf-8")
+            (utron_sys / "UTronMenu.u").write_text("", encoding="utf-8")
+
+            ini_file = sys_dir / "UnrealTournament.ini"
+            ini_file.write_text(
+                "\n".join([
+                    "[URL]",
+                    "Map=Entry.unr",
+                    "",
+                    "[Core.System]",
+                    "Paths=../System/*.u",
+                    "Paths=../Textures/*.utx",
+                    "Paths=../UTronProject/System/*.u",
+                    "",
+                    "[Engine.GameEngine]",
+                    "ServerPackages=Botpack",
+                    "ServerPackages=UTronMedia",
+                    "ServerPackages=UTronMenu",
+                    "ServerPackages=UTron",
+                    "",
+                    "[Editor.EditorEngine]",
+                    "EditPackages=Core",
+                    "EditPackages=Engine",
+                    "EditPackages=Botpack",
+                    "EditPackages=UTron",
+                    "EditPackages=UTronMenu",
+                    "EditPackages=UTRONPackage",
+                    "",
+                    "[UTron.DeadlyDiscmatch]",
+                    "FragLimit=30",
+                    "",
+                ]),
+                encoding="utf-8",
+            )
+
+            user_ini_file = sys_dir / "User.ini"
+            user_ini_file.write_text(
+                "\n".join([
+                    "[DefaultPlayer]",
+                    "Name=Player",
+                    "Class=UTron.Tron",
+                    "team=1",
+                    "skin=",
+                    "Face=",
+                    "Voice=UTronMedia.TronVoice",
+                    "",
+                    "[Engine.Input]",
+                    "Aliases[0]=(Command=\"Button bFire | Fire\",Alias=\"Fire\")",
+                    "",
+                ]),
+                encoding="utf-8",
+            )
+
+            profiles = {
+                "active_engine": "ut99_goty",
+                "profiles": {
+                    "ut99_goty": {
+                        "id": "ut99_goty",
+                        "name": "UT99 GOTY",
+                        "category": "Base Game Engine",
+                        "generation": "UE1",
+                        "root_dir": str(ut_root),
+                        "system_dir": str(sys_dir),
+                        "editor_exe": "UnrealEd.exe",
+                        "editor_args": "",
+                    },
+                    "ut99_utron": {
+                        "id": "ut99_utron",
+                        "name": "UTron: Total Conversion Mod (UE1 / 469e)",
+                        "category": "Game Mod (Total Conversion)",
+                        "mod_type": "Total Conversion",
+                        "parent_engine": "ut99_goty",
+                        "generation": "UE1",
+                        "root_dir": str(ut_root),
+                        "system_dir": str(sys_dir),
+                        "editor_exe": "UnrealEd.exe",
+                        "editor_args": "INI=UTronEditor.ini",
+                    },
+                },
+            }
+            (cfg_dir / "engine_profiles.json").write_text(json.dumps(profiles), encoding="utf-8")
+
+            cm_tmp = ConfigManager(config_dir=str(cfg_dir))
+            mods = cm_tmp.check_supported_mods_status("ut99_goty")
+            self.assertIn("ut99_utron", mods)
+            self.assertTrue(mods["ut99_utron"]["installed"])
+            self.assertFalse(mods["ut99_utron"]["active"])
+            self.assertEqual(mods["ut99_utron"]["state"], "READY (STANDBY)")
+
+            audit = cm_tmp.audit_and_sync_ini_edit_packages("ut99_goty", auto_repair=True)
+            self.assertTrue(audit["modified"])
+            self.assertTrue(audit["paths_reordered"])
+            self.assertTrue(audit["user_ini_modified"])
+            self.assertTrue(audit["sanitized_user_player"])
+            self.assertEqual(audit["isolated_mod_packages"], ["UTron", "UTronMenu", "UTRONPackage"])
+            self.assertEqual(audit["isolated_server_packages"], ["UTronMedia", "UTronMenu", "UTron"])
+            self.assertTrue((sys_dir / "UnrealTournament.ini.uah_bak").exists())
+            self.assertTrue((sys_dir / "User.ini.uah_bak").exists())
+
+            repaired = ini_file.read_text(encoding="utf-8")
+            self.assertIn(";EditPackages=UTron\n", repaired)
+            self.assertIn(";EditPackages=UTronMenu\n", repaired)
+            self.assertIn(";EditPackages=UTRONPackage\n", repaired)
+            self.assertIn(";ServerPackages=UTronMedia\n", repaired)
+            self.assertIn(";ServerPackages=UTronMenu\n", repaired)
+            self.assertIn(";ServerPackages=UTron\n", repaired)
+            self.assertIn("ServerPackages=Botpack\n", repaired)
+            self.assertIn("EditPackages=Botpack\n", repaired)
+            self.assertLess(
+                repaired.index("Paths=../UTronProject/System/*.u"),
+                repaired.index("Paths=../Textures/*.utx"),
+            )
+            self.assertIn("[UTron.DeadlyDiscmatch]\nFragLimit=30", repaired)
+
+            repaired_user = user_ini_file.read_text(encoding="utf-8")
+            self.assertIn("Class=Botpack.TMale2\n", repaired_user)
+            self.assertIn("skin=SoldierSkins.blkt\n", repaired_user)
+            self.assertIn("Face=SoldierSkins.Othello\n", repaired_user)
+            self.assertIn("Voice=Botpack.VoiceMaleTwo\n", repaired_user)
+            self.assertIn("team=255\n", repaired_user)
+            self.assertIn("[Engine.Input]\n", repaired_user)
 
 
 class TestFormulaEngine(unittest.TestCase):
@@ -821,8 +983,12 @@ class TestUpdateEngine(unittest.TestCase):
             self.assertFalse(is_git)
 
     def test_check_for_updates_returns_dict(self):
+        from unittest.mock import patch, MagicMock
         from core.update_engine import UpdateEngine
-        res = UpdateEngine.check_for_updates(timeout=3.0)
+        fake_proc = MagicMock(returncode=0, stdout="", stderr="")
+        with patch("core.update_engine.subprocess.run", return_value=fake_proc), \
+             patch("core.update_engine.urllib.request.urlopen", side_effect=OSError("offline")):
+            res = UpdateEngine.check_for_updates(timeout=3.0)
         self.assertIsInstance(res, dict)
         self.assertIn("update_available", res)
         self.assertIn("current_version", res)
@@ -898,10 +1064,14 @@ class TestUpdateEngineResourceSafety(unittest.TestCase):
 
     def test_check_for_updates_no_resource_warning(self):
         import warnings
+        from unittest.mock import patch, MagicMock
         from core.update_engine import UpdateEngine
+        fake_proc = MagicMock(returncode=0, stdout="", stderr="")
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            UpdateEngine.check_for_updates(timeout=3.0)
+            with patch("core.update_engine.subprocess.run", return_value=fake_proc), \
+                 patch("core.update_engine.urllib.request.urlopen", side_effect=OSError("offline")):
+                UpdateEngine.check_for_updates(timeout=3.0)
             resource_warnings = [x for x in w if issubclass(x.category, ResourceWarning)]
             self.assertEqual(
                 len(resource_warnings), 0,
@@ -1147,7 +1317,7 @@ class TestFormulaEngineUltraGeometry(unittest.TestCase):
             self.assertIn("CastleTowerTopPlatform.t3d", command_text)
             actors = (Path(tmp) / "ValleyActors.t3d").read_text(encoding="utf-8")
             self.assertIn("PlayerStart3", actors)
-            self.assertIn("X=2000.000000,Y=-2000.000000,Z=-974.000000", actors)
+            self.assertIn("X=1024.000000,Y=1536.000000,Z=-960.000000", actors)
 
     def test_scene_graph_layout_drives_macro_coordinates(self):
         graph = {
@@ -1479,35 +1649,41 @@ class TestUnrealWizardBuilder(unittest.TestCase):
     """Tests for the Unreal Architect Wizard Builder dual-mode generator."""
 
     def test_unreal1_campaign_level_generation(self):
+        import tempfile
         from core.wizard_builder import UnrealWizardBuilder
-        cmds = UnrealWizardBuilder.build_unreal1_rpg_campaign_level(
-            preset_key="chizra_temple",
-            include_secret_crypt=True,
-            detail_level="ultra",
-        )
-        self.assertIsInstance(cmds, list)
-        self.assertGreater(len(cmds), 15)
-        cmd_str = "\n".join(cmds)
-        self.assertIn("MAP NEW", cmd_str)
-        self.assertIn("WizNave.t3d", cmd_str)
-        self.assertIn("WizActors.t3d", cmd_str)
-        self.assertIn("MAP REBUILD", cmd_str)
+        with tempfile.TemporaryDirectory() as td:
+            cmds = UnrealWizardBuilder.build_unreal1_rpg_campaign_level(
+                preset_key="chizra_temple",
+                system_dir=Path(td),
+                include_secret_crypt=True,
+                detail_level="ultra",
+            )
+            self.assertIsInstance(cmds, list)
+            self.assertGreater(len(cmds), 15)
+            cmd_str = "\n".join(cmds)
+            self.assertIn("MAP NEW", cmd_str)
+            self.assertIn("WizNave.t3d", cmd_str)
+            self.assertIn("WizActors.t3d", cmd_str)
+            self.assertIn("MAP REBUILD", cmd_str)
 
     def test_inject_wing_into_existing_map(self):
+        import tempfile
         from core.wizard_builder import UnrealWizardBuilder
-        cmds = UnrealWizardBuilder.inject_wing_into_existing_map(
-            anchor_location=(1000.0, 500.0, 0.0),
-            wing_type="secret_crypt",
-            direction="North",
-        )
-        self.assertIsInstance(cmds, list)
-        self.assertGreater(len(cmds), 8)
-        cmd_str = "\n".join(cmds)
-        # Injection MUST NOT wipe the existing map with MAP NEW
-        self.assertNotIn("MAP NEW", cmd_str)
-        self.assertIn("InjectHall.t3d", cmd_str)
-        self.assertIn("InjectWing.t3d", cmd_str)
-        self.assertIn("MAP REBUILD", cmd_str)
+        with tempfile.TemporaryDirectory() as td:
+            cmds = UnrealWizardBuilder.inject_wing_into_existing_map(
+                anchor_location=(1000.0, 500.0, 0.0),
+                wing_type="secret_crypt",
+                direction="North",
+                system_dir=Path(td),
+            )
+            self.assertIsInstance(cmds, list)
+            self.assertGreater(len(cmds), 8)
+            cmd_str = "\n".join(cmds)
+            # Injection MUST NOT wipe the existing map with MAP NEW
+            self.assertNotIn("MAP NEW", cmd_str)
+            self.assertIn("InjectHall.t3d", cmd_str)
+            self.assertIn("InjectWing.t3d", cmd_str)
+            self.assertIn("MAP REBUILD", cmd_str)
 
 
 class TestLearningEngine(unittest.TestCase):
@@ -1675,6 +1851,398 @@ class TestUKSUniversalKnowledgeSystem(unittest.TestCase):
         self.assertIn("@context", jsonld)
         self.assertIn("@graph", jsonld)
         self.assertGreater(len(jsonld["@graph"]), 5)
+
+
+class TestThreeWorld3DPrinterSuite(unittest.TestCase):
+    """End-to-end audit verification for The Valley, Moonbase, Desert, and the 3D-Printer pipeline."""
+
+    DEPRECATED_TEXTURES = (
+        "ShaneSky.DaySky1",
+        "ShaneSky.Stars1",
+        "GenEarth.Cble1",
+        "GenEarth.Water1",
+        "GenFluid.water2",
+        "NaliCast.Bwood",
+        "Basicrok2",
+        "Ceiling3",
+        "COLUMN3",
+        "mlbPipeWall7TES",
+    )
+
+    def _make_controller(self, tmp_dir: Path):
+        from core.config_manager import ConfigManager
+        from core.engine_controller import EngineController
+        ctrl = EngineController(ConfigManager())
+        ctrl.system_dir = tmp_dir
+        ctrl.script_file = tmp_dir / "AgentExec.txt"
+        return ctrl
+
+    def test_valley_fortress_watertight_and_complete_t3d(self):
+        import tempfile
+        from core.formula_engine import FormulaEngine
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cmds = FormulaEngine.generate_ut99_valley_fortress(system_dir=tmp)
+            cmd_text = "\n".join(cmds)
+            self.assertIn("ShaneDay", cmd_text)
+
+            complete = tmp / "ValleyFortress_Complete.t3d"
+            self.assertTrue(complete.exists())
+            self.assertTrue((tmp / "ValleyActors.t3d").exists())
+            self.assertTrue((tmp / "ValleyRockTerrace.t3d").exists())
+
+            complete_text = complete.read_text(encoding="utf-8")
+            self.assertIn("LowerStoneBridgeArchCut", complete_text)
+            self.assertIn("WestCausewayShoulder", complete_text)
+            for bad_tex in self.DEPRECATED_TEXTURES:
+                self.assertNotIn(bad_tex, complete_text)
+                self.assertNotIn(bad_tex, cmd_text)
+
+            ctrl = self._make_controller(tmp)
+            report = ctrl.validate_t3d_geometry_watertight(complete)
+            self.assertTrue(report["ok"], f"Valley T3D failed watertight check: {report}")
+            self.assertTrue(report["watertight"])
+            self.assertLessEqual(report["max_vertices_seen"], 12)
+            self.assertGreater(report["brush_count"], 10)
+
+    def test_moonbase_crater_watertight_and_complete_t3d(self):
+        import tempfile
+        from core.formula_engine import FormulaEngine
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cmds = FormulaEngine.generate_ut99_moonbase_crater(system_dir=tmp)
+            cmd_text = "\n".join(cmds)
+            complete = tmp / "MoonbaseCrater_Complete.t3d"
+            self.assertTrue(complete.exists())
+            self.assertTrue((tmp / "AsteroidActors.t3d").exists())
+            self.assertTrue((tmp / "CommRelayDais.t3d").exists())
+
+            complete_text = complete.read_text(encoding="utf-8")
+            self.assertIn("CommandHubDome", complete_text)
+            for bad_tex in self.DEPRECATED_TEXTURES:
+                self.assertNotIn(bad_tex, complete_text)
+                self.assertNotIn(bad_tex, cmd_text)
+            self.assertIn("SpaceFX.nebula3", complete_text)
+            self.assertIn("ShaneSky.STARS", complete_text)
+
+            ctrl = self._make_controller(tmp)
+            report = ctrl.validate_t3d_geometry_watertight(complete)
+            self.assertTrue(report["ok"], f"Moonbase T3D failed watertight check: {report}")
+            self.assertTrue(report["watertight"])
+            self.assertLessEqual(report["max_vertices_seen"], 16)
+
+    def test_desert_ruins_watertight_and_complete_t3d(self):
+        import tempfile
+        from core.formula_engine import FormulaEngine
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cmds = FormulaEngine.generate_ut99_desert_ruins(system_dir=tmp)
+            cmd_text = "\n".join(cmds)
+            complete = tmp / "DesertRuins_Complete.t3d"
+            self.assertTrue(complete.exists())
+            self.assertTrue((tmp / "DesertActors.t3d").exists())
+
+            complete_text = complete.read_text(encoding="utf-8")
+            for bad_tex in self.DEPRECATED_TEXTURES:
+                self.assertNotIn(bad_tex, complete_text)
+                self.assertNotIn(bad_tex, cmd_text)
+            self.assertIn("Ancient.Deco.COLUMN2A", complete_text)
+            self.assertIn("GenFluid.Water.Water1", complete_text)
+
+            ctrl = self._make_controller(tmp)
+            report = ctrl.validate_t3d_geometry_watertight(complete)
+            self.assertTrue(report["ok"], f"Desert T3D failed watertight check: {report}")
+            self.assertTrue(report["watertight"])
+            self.assertLessEqual(report["max_vertices_seen"], 12)
+
+    def test_3d_printer_repair_and_self_heal_loop(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            broken = tmp / "Broken_Complete.t3d"
+            broken.write_text(
+                "\n".join([
+                    "Begin Map",
+                    "   Begin Actor Class=Brush Name=BrokenBox",
+                    "      Begin Brush Name=Model1",
+                    "         Begin PolyList",
+                    "            Begin Polygon Texture=ShaneSky.DaySky1 Flags=0",
+                    "               Origin   +00000.000000,+00000.000000,+00064.000000",
+                    "               Normal   +00000.000000,+00000.000000,+00009.000000",
+                    "               TextureU +00001.000000,+00000.000000,+00000.000000",
+                    "               TextureV +00000.000000,-00001.000000,+00000.000000",
+                    "               Vertex   -00064.000000,-00064.000000,+00064.000000",
+                    "               Vertex   +00064.000000,-00064.000000,+00064.000000",
+                    "               Vertex   +00064.000000,-00064.000000,+00064.000000",
+                    "               Vertex   +00064.000000,+00064.000000,+00064.000000",
+                    "               Vertex   -00064.000000,+00064.000000,+00064.000000",
+                    "            End Polygon",
+                    "         End PolyList",
+                    "      End Brush",
+                    "   End Actor",
+                    "End Map",
+                ]),
+                encoding="utf-8",
+            )
+            ctrl = self._make_controller(tmp)
+            bad_report = ctrl.validate_t3d_geometry_watertight(broken)
+            self.assertFalse(bad_report["ok"])
+            self.assertIn("ShaneSky.DaySky1", bad_report["deprecated_textures"])
+
+            heal = ctrl.verify_and_self_heal_build([broken], max_passes=2)
+            self.assertTrue(heal["ok"], f"Self-heal failed: {heal}")
+
+            healed_report = ctrl.validate_t3d_geometry_watertight(broken)
+            self.assertTrue(healed_report["ok"])
+            self.assertTrue(healed_report["watertight"])
+            self.assertIn("ShaneDay.Daysky", broken.read_text(encoding="utf-8"))
+
+            complete_marker = tmp / "ValleyFortress_Complete.t3d"
+            complete_marker.write_text("Begin Map\nEnd Map\n", encoding="utf-8")
+            collapsed = ctrl._collapse_to_monolithic_commands(
+                [
+                    "MAP NEW",
+                    'OBJ LOAD FILE=..\\Textures\\ShaneDay.utx PACKAGE=ShaneDay',
+                    'BRUSH IMPORT FILE="ValleyMain.t3d"',
+                    "BRUSH SUBTRACT",
+                    'MAP IMPORT FILE="ValleyActors.t3d"',
+                    "MAP REBUILD",
+                    "PATHS BUILD",
+                    "FLUSH",
+                ],
+                complete_marker,
+            )
+            joined = "\n".join(collapsed)
+            self.assertIn('MAP IMPORT FILE="ValleyFortress_Complete.t3d"', joined)
+            self.assertNotIn("BRUSH IMPORT", joined)
+
+            log_gate = ctrl.validate_editor_log(["Warning: Can't find file '..\\Textures\\BadTex.utx'"])
+            self.assertFalse(log_gate["ok"])
+            self.assertTrue(log_gate["findings"]["missing_texture"])
+            self.assertGreaterEqual(len(log_gate["suggestions"]), 1)
+
+    def test_palette_reference_analyzer_uks_and_skill_genesis_three_worlds(self):
+        import tempfile
+        from ui.palette_ut99_goty import get_ut99_goty_palette
+        from core.reference_analyzer import ReferenceAnalyzer
+        from core.memory_engine import MemoryEngine
+        from core.skill_genesis import SkillGenesis
+
+        palette = get_ut99_goty_palette()
+        top_cat = palette[0]
+        self.assertEqual(top_cat["category"], "🌍 WORLD TEST IMAGE BUILDERS (3D PRINTER)")
+        titles = [item["title"] for item in top_cat["items"]]
+        self.assertIn("🏔️ The Valley (Valley Fortress)", titles)
+        self.assertIn("🌕 Moonbase (Moonbase Crater)", titles)
+        self.assertIn("🏜️ Desert (Desert Ruins)", titles)
+
+        ra = ReferenceAnalyzer()
+        docs_dir = Path(__file__).resolve().parent / "docs"
+        ref_dir = docs_dir / "screengrabs" if (docs_dir / "screengrabs" / "Builderbutton_valley_01.jpg").exists() else docs_dir
+        self.assertEqual(ra.build_scene_graph(ref_dir / "Builderbutton_valley_01.jpg")["schema"], "uah.valley_scene_graph.v1")
+        self.assertEqual(ra.build_scene_graph(ref_dir / "Builderbutton_moonbase_01.jpg")["schema"], "uah.moonbase_scene_graph.v1")
+        self.assertEqual(ra.build_scene_graph(ref_dir / "Builderbutton_desert_01.jpg")["schema"], "uah.desert_scene_graph.v1")
+
+        with tempfile.TemporaryDirectory() as td:
+            mem = MemoryEngine(db_path=str(Path(td) / "three_worlds.db"))
+            for cid in (
+                "uks:world:valley_fortress",
+                "uks:world:moonbase_crater",
+                "uks:world:desert_ruins",
+                "uks:pipeline:3d_printer_monolithic_t3d",
+            ):
+                self.assertIsNotNone(mem.uks_get_concept(cid), f"Missing UKS node: {cid}")
+
+            genesis = SkillGenesis(mem)
+            skill_names = {s["skill_name"] for s in genesis.list_learned_skills()}
+            for sname in (
+                "valley_fortress_synthesis",
+                "moonbase_crater_synthesis",
+                "desert_ruins_synthesis",
+                "unrealed_3d_printer_pipeline",
+            ):
+                self.assertIn(sname, skill_names)
+
+    def test_five_skybox_showcase_environments_watertight_and_lighting(self):
+        import re
+        import tempfile
+        from core.formula_engine import FormulaEngine
+        from core.tools_schema import UNREALED_TOOLS
+        from core.memory_engine import MemoryEngine
+        from core.skill_genesis import SkillGenesis
+        from ui.palette_ut99_goty import get_ut99_goty_palette
+
+        envs = FormulaEngine.list_ut99_skybox_environments()
+        self.assertEqual(len(envs), 5)
+        expected_presets = ["day", "night", "space", "alien", "hellfire"]
+        self.assertEqual([e["key"] for e in envs], expected_presets)
+
+        palette = get_ut99_goty_palette()
+        sky_cats = [c for c in palette if c["category"] == "🌌 SKYBOX ENVIRONMENT SHOWCASE GENERATOR (5 WORLDS)"]
+        self.assertEqual(len(sky_cats), 1)
+        self.assertEqual(len(sky_cats[0]["items"]), 5)
+
+        tool_names = {t["function"]["name"] for t in UNREALED_TOOLS}
+        self.assertIn("build_skybox_environment", tool_names)
+
+        ambient_hues = set()
+        key_light_hues = set()
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            ctrl = self._make_controller(tmp)
+
+            for preset in expected_presets:
+                cmds = FormulaEngine.generate_ut99_skybox_environment(preset=preset, system_dir=tmp)
+                self.assertGreater(len(cmds), 0)
+                tag = preset.capitalize()
+                complete_name = f"SkyboxShowcase_{tag}_Complete.t3d"
+                complete_path = tmp / complete_name
+                self.assertTrue(complete_path.exists(), f"Missing {complete_name}")
+                resolved_complete = ctrl._resolve_monolithic_complete_t3d(cmds)
+                self.assertEqual(resolved_complete, complete_path)
+                collapsed = ctrl._collapse_to_monolithic_commands(cmds, complete_path)
+                self.assertIn(f'MAP IMPORT FILE="{complete_name}"', "\n".join(collapsed))
+
+                report = ctrl.validate_t3d_geometry_watertight(complete_path)
+                self.assertTrue(report["ok"], f"{complete_name} failed validation: {report}")
+                self.assertTrue(report["watertight"], f"{complete_name} not watertight: {report}")
+                self.assertEqual(report["deprecated_textures"], [], f"{complete_name} deprecated textures: {report['deprecated_textures']}")
+
+                t3d_text = complete_path.read_text(encoding="utf-8")
+                for marker in (
+                    f"SkyboxPlatform_{tag}",
+                    "PlayerStart0",
+                    "SkyZoneInfo0",
+                    "PrimaryCelestialKeyLight",
+                    "PlayerStartSkyGlow",
+                    "HorizonBounce_N",
+                ):
+                    self.assertIn(marker, t3d_text, f"{complete_name} missing marker {marker}")
+
+                amb_match = re.search(r"AmbientHue=(\d+)", t3d_text)
+                self.assertIsNotNone(amb_match, f"{complete_name} missing AmbientHue")
+                ambient_hues.add(int(amb_match.group(1)))
+
+                key_block = t3d_text.split("Name=PrimaryCelestialKeyLight", 1)[1].split("End Actor", 1)[0]
+                hue_match = re.search(r"LightHue=(\d+)", key_block)
+                self.assertIsNotNone(hue_match, f"{complete_name} PrimaryCelestialKeyLight missing LightHue")
+                key_light_hues.add(int(hue_match.group(1)))
+
+            self.assertEqual(len(ambient_hues), 5, f"Expected 5 distinct AmbientHues, got {ambient_hues}")
+            self.assertEqual(len(key_light_hues), 5, f"Expected 5 distinct key LightHues, got {key_light_hues}")
+
+            mem = MemoryEngine(db_path=str(tmp / "skybox_mem.db"))
+            self.assertIsNotNone(mem.uks_get_concept("uks:ued:skybox_environment_showcase"))
+            genesis = SkillGenesis(mem)
+            skill_names = {s["skill_name"] for s in genesis.list_learned_skills()}
+            self.assertIn("ut99_skybox_showcase_generator", skill_names)
+
+    def test_world_builders_unobstructed_player_starts(self):
+        import math
+        import re
+        import tempfile
+        from core.formula_engine import FormulaEngine
+
+        def _parse_poly_planes(block: str, loc: tuple) -> list:
+            lx, ly, lz = loc
+            planes = []
+            for pblock in block.split("Begin Polygon")[1:]:
+                om = re.search(r"Origin\s+([+-]?\d+\.\d+),([+-]?\d+\.\d+),([+-]?\d+\.\d+)", pblock)
+                nm = re.search(r"Normal\s+([+-]?\d+\.\d+),([+-]?\d+\.\d+),([+-]?\d+\.\d+)", pblock)
+                if om and nm:
+                    ox, oy, oz = float(om.group(1)) + lx, float(om.group(2)) + ly, float(om.group(3)) + lz
+                    nx, ny, nz = float(nm.group(1)), float(nm.group(2)), float(nm.group(3))
+                    planes.append(((ox, oy, oz), (nx, ny, nz)))
+            return planes
+
+        def _point_in_planes(pt: tuple, planes: list) -> bool:
+            px, py, pz = pt
+            for (ox, oy, oz), (nx, ny, nz) in planes:
+                if (px - ox) * nx + (py - oy) * ny + (pz - oz) * nz > -0.5:
+                    return False
+            return True
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            FormulaEngine.generate_ut99_verdant_mountain_valley(system_dir=tmp)
+            FormulaEngine.generate_ut99_desert_canyon_ruins(system_dir=tmp)
+            FormulaEngine.generate_ut99_orbital_asteroid_outpost(system_dir=tmp)
+
+            for fname, expected_min_ps in (
+                ("ValleyFortress_Complete.t3d", 8),
+                ("DesertRuins_Complete.t3d", 6),
+                ("MoonbaseCrater_Complete.t3d", 6),
+            ):
+                txt = (tmp / fname).read_text(encoding="utf-8")
+                brushes = []
+                pstarts = []
+                pawns = []
+                for b in txt.split("Begin Actor ")[1:]:
+                    hdr = b.splitlines()[0]
+                    cls_m = re.search(r"Class=([^\s]+)", hdr)
+                    name_m = re.search(r"Name=([^\s]+)", hdr)
+                    if not cls_m or not name_m:
+                        continue
+                    cls, name = cls_m.group(1), name_m.group(1)
+                    loc_m = re.search(r"Location=\(X=([^,]+),Y=([^,]+),Z=([^)]+)\)", b)
+                    loc = (float(loc_m.group(1)), float(loc_m.group(2)), float(loc_m.group(3))) if loc_m else (0.0, 0.0, 0.0)
+                    if cls == "Brush":
+                        csg_m = re.search(r"CsgOper=([^\s]+)", b)
+                        csg = csg_m.group(1) if csg_m else ""
+                        if "Polygon" in b and csg in ("CSG_Add", "CSG_Subtract"):
+                            verts = [
+                                (float(m.group(1)) + loc[0], float(m.group(2)) + loc[1], float(m.group(3)) + loc[2])
+                                for m in re.finditer(r"Vertex\s+([+-]?\d+\.\d+),([+-]?\d+\.\d+),([+-]?\d+\.\d+)", b)
+                            ]
+                            bbox = (
+                                min(v[0] for v in verts), max(v[0] for v in verts),
+                                min(v[1] for v in verts), max(v[1] for v in verts),
+                                min(v[2] for v in verts), max(v[2] for v in verts),
+                            ) if verts else None
+                            brushes.append((name, csg, bbox, _parse_poly_planes(b, loc)))
+                    elif cls == "Engine.PlayerStart":
+                        pstarts.append((name, loc))
+                    elif cls.startswith("UnrealShare.") or cls.startswith("UnrealI."):
+                        if any(k in cls for k in ("Brute", "Nali", "Skaarj", "Statue", "Rock", "Boulder", "Barrel", "Chest")):
+                            pawns.append((name, cls, loc))
+
+                self.assertGreaterEqual(len(pstarts), expected_min_ps, f"{fname} missing PlayerStarts")
+                for ps_name, (px, py, pz) in pstarts:
+                    sample_pts = [
+                        (px, py, pz),
+                        (px + 40.0, py, pz), (px - 40.0, py, pz),
+                        (px, py + 40.0, pz), (px, py - 40.0, pz),
+                        (px, py, pz - 39.0), (px, py, pz + 39.0),
+                        (px + 40.0, py, pz - 39.0), (px - 40.0, py, pz - 39.0),
+                    ]
+                    for pt in sample_pts:
+                        is_solid = True
+                        for bname, csg, bbox, planes in brushes:
+                            if bbox:
+                                minx, maxx, miny, maxy, minz, maxz = bbox
+                                if not (minx <= pt[0] <= maxx and miny <= pt[1] <= maxy and minz <= pt[2] <= maxz):
+                                    continue
+                            # Arch cutouts have concave faces, check bbox if solid arch else convex planes
+                            if "Arch" in bname:
+                                inside = True
+                            else:
+                                inside = _point_in_planes(pt, planes)
+                            if inside:
+                                is_solid = (csg == "CSG_Add")
+                        self.assertFalse(
+                            is_solid,
+                            f"{fname} {ps_name} at {(px, py, pz)} sample {pt} encroaches solid CSG volume",
+                        )
+
+                    for aname, acls, (ax, ay, az) in pawns:
+                        dist_xy = math.hypot(ax - px, ay - py)
+                        if abs(az - pz) < 80.0:
+                            self.assertGreaterEqual(
+                                dist_xy,
+                                80.0,
+                                f"{fname} {ps_name} {(px, py, pz)} too close to {aname} ({acls}) at {(ax, ay, az)}",
+                            )
 
 
 if __name__ == "__main__":

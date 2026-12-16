@@ -143,6 +143,8 @@ control at all. Each policy above names the test that proves it, and the full ma
 including every gap — is published in [GOVERNANCE.md](GOVERNANCE.md), which CI checks
 against the code so it cannot claim more than is implemented.
 
+**Current UAH Implementation Status (v3.3.0):** Runtime enforcement in this repository currently comprises deterministic MCP `--root` path confinement (`PathSandbox`), `--read-only` write gating, `DESTRUCTIVE_CMD_PATTERNS` command filtering, FastAPI Bearer authentication + loopback CORS, and plain append-only JSONL audit logging (`AuditJournal`). Ed25519 charter attestation, SHA-256 hash-linked ledgers, and Character Accountability Control (CAC) remain **Planned / R&D** governance specifications.
+
 ### Section 3.2: Covenant Binding
 
 **This covenant is:**

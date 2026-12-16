@@ -78,7 +78,10 @@ class ColoredConsoleFormatter(logging.Formatter):
 
     def __init__(self, fmt: Optional[str] = None, datefmt: Optional[str] = None):
         super().__init__(fmt=fmt, datefmt=datefmt)
-        self.use_color = sys.stdout.isatty() or os.name == "nt"
+        if os.getenv("UAH_MCP_STDIO", "").strip() == "1":
+            self.use_color = False
+        else:
+            self.use_color = sys.stdout.isatty() or os.name == "nt"
 
     def format(self, record: logging.LogRecord) -> str:
         levelname = record.levelname
@@ -156,8 +159,9 @@ def get_logger(
 
     logger.propagate = False
 
-    # 1. Console Stream Handler
-    ch = logging.StreamHandler(sys.stdout)
+    # 1. Console Stream Handler (route to stderr during MCP stdio mode to keep stdout JSON-RPC pure)
+    console_stream = sys.stderr if os.getenv("UAH_MCP_STDIO", "").strip() == "1" else sys.stdout
+    ch = logging.StreamHandler(console_stream)
     ch.setLevel(target_level)
     ch.setFormatter(_console_formatter)
     logger.addHandler(ch)

@@ -188,33 +188,35 @@ function appendAssistantMessage(content, toolCalls = []) {
   const div = document.createElement("div");
   div.className = "message system-message";
 
-  let actionHtml = "";
-  if (toolCalls && toolCalls.length > 0) {
-    toolCalls.forEach((tc, index) => {
-      const actionId = "action-" + Date.now() + "-" + index;
-      actionHtml += `
-        <div class="action-card" id="${actionId}">
-          <div class="action-card-header">
-            <span>⚡ PROPOSED ACTION: ${escapeHtml(tc.tool_name)}</span>
-          </div>
-          <div class="action-card-body">${escapeHtml(JSON.stringify(tc.arguments, null, 2))}</div>
-          <div class="action-card-footer">
-            <button class="btn btn-primary" onclick="approveToolAction('${actionId}', '${tc.tool_name}', ${escapeAttr(JSON.stringify(tc.arguments))})">
-              Approve & Execute
-            </button>
-          </div>
-        </div>
-      `;
-    });
-  }
-
   div.innerHTML = `
     <div class="message-avatar">🤖</div>
     <div class="message-content">
       <div>${formatMarkdown(content)}</div>
-      ${actionHtml}
     </div>
   `;
+  const msgContent = div.querySelector(".message-content");
+  if (toolCalls && toolCalls.length > 0 && msgContent) {
+    toolCalls.forEach((tc, index) => {
+      const actionId = "action-" + Date.now() + "-" + index;
+      const card = document.createElement("div");
+      card.className = "action-card";
+      card.id = actionId;
+      card.innerHTML = `
+        <div class="action-card-header">
+          <span>⚡ PROPOSED ACTION: ${escapeHtml(String(tc.tool_name || ""))}</span>
+        </div>
+        <div class="action-card-body">${escapeHtml(JSON.stringify(tc.arguments, null, 2))}</div>
+        <div class="action-card-footer"></div>
+      `;
+      const btn = document.createElement("button");
+      btn.className = "btn btn-primary";
+      btn.textContent = "Approve & Execute";
+      btn.addEventListener("click", () => approveToolAction(actionId, tc.tool_name, tc.arguments));
+      card.querySelector(".action-card-footer").appendChild(btn);
+      msgContent.appendChild(card);
+    });
+  }
+
   stream.appendChild(div);
   stream.scrollTop = stream.scrollHeight;
 }

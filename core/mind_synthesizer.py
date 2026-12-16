@@ -13,11 +13,19 @@ from .formula_engine import (
     DETAIL_PRESETS,
     UT99_TEXTURE_THEMES,
     _generate_brush_polylist_t3d,
+    _sanitize_ut99_texture_ref,
     _write_brush_file,
 )
 from .logger import get_logger
 
 logger = get_logger("MindSynthesizer", "mind_synthesizer.log")
+
+
+def _qualify_theme_tex(theme: Dict[str, Any], key: str) -> str:
+    raw = str(theme.get(key, "UTtech1.Wall.bmwall3"))
+    pkg = str((theme.get("packages") or ["UTtech1"])[0]).replace(".utx", "")
+    qualified = raw if "." in raw else f"{pkg}.{raw}"
+    return _sanitize_ut99_texture_ref(qualified)
 
 
 class MindSynthesizer:
@@ -110,9 +118,9 @@ class MindSynthesizer:
             sys_dir, "MindHull.t3d",
             (float(w), float(l), float(h)),
             shape="BeveledBox",
-            floor_tex=f"{theme.get('packages', ['UTtech1'])[0].replace('.utx', '')}.{theme['floor']}",
-            wall_tex=f"{theme.get('packages', ['UTtech1'])[0].replace('.utx', '')}.{theme['wall']}",
-            ceil_tex=f"{theme.get('packages', ['UTtech1'])[0].replace('.utx', '')}.{theme['ceiling']}",
+            floor_tex=_qualify_theme_tex(theme, "floor"),
+            wall_tex=_qualify_theme_tex(theme, "wall"),
+            ceil_tex=_qualify_theme_tex(theme, "ceiling"),
         )
         cmds.extend([
             "BRUSH MOVETO X=0 Y=0 Z=0",
@@ -126,7 +134,7 @@ class MindSynthesizer:
             (128.0, 128.0, float(h - 64)),
             shape="HexColumn",
             is_semisolid=True,
-            wall_tex=f"{theme.get('packages', ['UTtech1'])[0].replace('.utx', '')}.{theme['dais']}",
+            wall_tex=_qualify_theme_tex(theme, "dais"),
         )
 
         offset_x = int(w * 0.35)

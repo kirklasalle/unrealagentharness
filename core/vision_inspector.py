@@ -11,20 +11,24 @@ Supports:
 """
 
 import base64
+import ctypes
 import io
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
-    from PIL import Image, ImageDraw, ImageFont, ImageGrab
+    from PIL import Image, ImageDraw, ImageFont, ImageGrab, ImageStat
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
 
 try:
+    import win32con
     import win32gui
+    import win32ui
     HAS_PYWIN32 = True
 except ImportError:
     HAS_PYWIN32 = False
@@ -121,11 +125,11 @@ class VisionInspector:
                 logger.debug(f"Window handle ({hwnd}) is not an active window; skipping capture.")
                 return None
             rect = win32gui.GetWindowRect(hwnd)
-            # GetWindowRect returns physical pixels when DPI awareness is
-            # active (set in bootstrap.py).  ImageGrab.grab() also expects
-            # physical pixels, so the bbox can be passed through directly.
-            bbox = (rect[0], rect[1], rect[2], rect[3])
-            img = ImageGrab.grab(bbox=bbox)
+            img = self.capture_window_printwindow(hwnd)
+            if img is None:
+                # Fallback to DPI-aware screen grab when PrintWindow returns blank D3D surface
+                bbox = (rect[0], rect[1], rect[2], rect[3])
+                img = ImageGrab.grab(bbox=bbox)
             dpi_scale = get_dpi_scale_factor(hwnd)
             logger.info(
                 f"Captured full window: {img.size[0]}x{img.size[1]}px "
@@ -136,6 +140,42 @@ class VisionInspector:
             logger.debug(f"Full window capture failed for hwnd {hwnd}: {e}")
             return None
 
+    def _resolve_viewport_child_hwnd(self, main_hwnd: int, viewport: str) -> Optional[int]:
+        """Matches a requested viewport name ('top', 'front', 'side', 'perspective', 'dynamic_light') to a child HWND."""
+        children = self.find_viewport_child_hwnds(main_hwnd)
+        if not children:
+            return None
+
+        vp = viewport.strip().lower()
+        title_hints = {
+            "top": ("top", "xy"),
+            "front": ("front", "xz"),
+            "side": ("side", "yz"),
+            "perspective": ("dynamic", "3d", "persp", "textured"),
+            "dynamic_light": ("dynamic", "3d", "persp", "textured"),
+        }
+        hints = title_hints.get(vp, ())
+        for child in children:
+            title_low = str(child.get("title", "")).lower()
+            if any(h in title_low for h in hints):
+                return int(child["hwnd"])
+
+        # Spatial layout fallback when >= 4 child viewports exist:
+        # top row (3 smallest Y) sorted by X -> top, front, side; bottom/largest -> 3D perspective
+        if len(children) >= 4:
+            by_y = sorted(children, key=lambda c: (c["rect"][1], c["rect"][0]))
+            top_row = sorted(by_y[:3], key=lambda c: c["rect"][0])
+            bottom_row = sorted(by_y[3:], key=lambda c: c["width"] * c["height"], reverse=True)
+            if vp == "top":
+                return int(top_row[0]["hwnd"])
+            if vp == "front":
+                return int(top_row[1]["hwnd"])
+            if vp == "side":
+                return int(top_row[2]["hwnd"])
+            if vp in ("perspective", "dynamic_light") and bottom_row:
+                return int(bottom_row[0]["hwnd"])
+        return None
+
     def capture_viewport(
         self,
         hwnd: int,
@@ -143,14 +183,20 @@ class VisionInspector:
     ) -> Optional[Image.Image]:
         """
         Captures a specific viewport quadrant from the UnrealEd window.
-
-        Args:
-            hwnd: Win32 window handle.
-            viewport: One of 'perspective', 'top', 'front', 'side'.
-
-        Returns:
-            Cropped PIL Image of the viewport region, or None.
+        Prefers direct child-viewport HWND capture when available, falling back
+        to DPI-aware quadrant cropping from the full UnrealEd window.
         """
+        if viewport in VIEWPORT_QUADRANTS:
+            child_hwnd = self._resolve_viewport_child_hwnd(hwnd, viewport)
+            if child_hwnd:
+                direct = self.capture_window_printwindow(child_hwnd)
+                if direct is not None:
+                    logger.info(
+                        f"Captured '{viewport}' directly from child HWND {child_hwnd}: "
+                        f"{direct.size[0]}x{direct.size[1]}px"
+                    )
+                    return direct
+
         full_img = self.capture_full_window(hwnd)
         if full_img is None:
             return None
@@ -308,4 +354,287 @@ class VisionInspector:
         and packages them for multimodal LLM spatial evaluation.
         """
         return self.build_vision_context(hwnd, viewports=["top", "front", "side", "dynamic_light"])
+
+    def find_viewport_child_hwnds(self, main_hwnd: int) -> List[Dict[str, Any]]:
+        """
+        Enumerates UnrealEd child viewport windows so captures can target
+        the actual viewport HWND instead of fixed screen percentages.
+        """
+        if not HAS_PYWIN32 or not main_hwnd or main_hwnd <= 0:
+            return []
+        try:
+            if not win32gui.IsWindow(main_hwnd):
+                return []
+        except Exception:
+            return []
+
+        results: List[Dict[str, Any]] = []
+
+        def _enum_child(chwnd, _extra):
+            try:
+                if not win32gui.IsWindowVisible(chwnd):
+                    return True
+                cls = win32gui.GetClassName(chwnd)
+                title = win32gui.GetWindowText(chwnd)
+                rect = win32gui.GetWindowRect(chwnd)
+                w = rect[2] - rect[0]
+                h = rect[3] - rect[1]
+                cls_low = cls.lower()
+                if w >= 120 and h >= 90 and (
+                    "viewport" in cls_low
+                    or "wwindow" in cls_low
+                    or "unreal" in cls_low
+                ):
+                    if "toolbar" not in cls_low and "edit" not in cls_low and "status" not in cls_low:
+                        results.append({
+                            "hwnd": chwnd,
+                            "class_name": cls,
+                            "title": title,
+                            "rect": list(rect),
+                            "width": w,
+                            "height": h,
+                        })
+            except Exception:
+                pass
+            return True
+
+        try:
+            win32gui.EnumChildWindows(main_hwnd, _enum_child, None)
+        except Exception:
+            return []
+
+        results.sort(key=lambda item: (item["rect"][1], item["rect"][0]))
+        return results
+
+    def capture_window_printwindow(self, hwnd: int) -> Optional["Image.Image"]:
+        """
+        Captures an HWND using Win32 `PrintWindow(..., PW_RENDERFULLCONTENT)`.
+        Returns None if unavailable or if D3D/OpenGL produces a flat blank buffer
+        so callers can fall back to `ImageGrab.grab`.
+        """
+        if not HAS_PIL or not HAS_PYWIN32 or not hwnd or hwnd <= 0:
+            return None
+        hwnd_dc = None
+        mfc_dc = None
+        save_dc = None
+        bitmap = None
+        try:
+            if not win32gui.IsWindow(hwnd):
+                return None
+            left, top, right, bottom = win32gui.GetWindowRect(hwnd)
+            w, h = right - left, bottom - top
+            if w <= 0 or h <= 0:
+                return None
+
+            hwnd_dc = win32gui.GetWindowDC(hwnd)
+            mfc_dc = win32ui.CreateDCFromHandle(hwnd_dc)
+            save_dc = mfc_dc.CreateCompatibleDC()
+            bitmap = win32ui.CreateBitmap()
+            bitmap.CreateCompatibleBitmap(mfc_dc, w, h)
+            save_dc.SelectObject(bitmap)
+
+            # PW_RENDERFULLCONTENT = 0x00000002
+            ok = ctypes.windll.user32.PrintWindow(hwnd, save_dc.GetSafeHdc(), 2)
+            if not ok:
+                return None
+
+            bmp_info = bitmap.GetInfo()
+            bmp_bits = bitmap.GetBitmapBits(True)
+            img = Image.frombuffer(
+                "RGB",
+                (bmp_info["bmWidth"], bmp_info["bmHeight"]),
+                bmp_bits,
+                "raw",
+                "BGRX",
+                0,
+                1,
+            )
+            stat = ImageStat.Stat(img)
+            if max(stat.stddev) < 1.0:
+                # Flat/blank buffer (common for hardware-accelerated overlays)
+                return None
+            return img
+        except Exception as exc:
+            logger.debug(f"PrintWindow capture unavailable for HWND {hwnd}: {exc}")
+            return None
+        finally:
+            try:
+                if bitmap is not None:
+                    win32gui.DeleteObject(bitmap.GetHandle())
+            except Exception:
+                pass
+            try:
+                if save_dc is not None:
+                    save_dc.DeleteDC()
+            except Exception:
+                pass
+            try:
+                if mfc_dc is not None:
+                    mfc_dc.DeleteDC()
+            except Exception:
+                pass
+            try:
+                if hwnd_dc is not None:
+                    win32gui.ReleaseDC(hwnd, hwnd_dc)
+            except Exception:
+                pass
+
+    @staticmethod
+    def frame_target_commands(
+        bbox: Tuple[float, float, float, float, float, float],
+        angle_deg: float = 45.0,
+        elevation_deg: float = 25.0,
+        distance_scale: float = 1.6,
+    ) -> List[str]:
+        """
+        Computes `CAMERA MOVETO` + `VIEWPORT REDRAW` commands orbiting a target
+        bounding box so multimodal agents always frame their intended subject.
+        """
+        cx = (bbox[0] + bbox[3]) * 0.5
+        cy = (bbox[1] + bbox[4]) * 0.5
+        cz = (bbox[2] + bbox[5]) * 0.5
+        dx = max(bbox[3] - bbox[0], 64.0)
+        dy = max(bbox[4] - bbox[1], 64.0)
+        dz = max(bbox[5] - bbox[2], 64.0)
+        radius = math.sqrt(dx * dx + dy * dy + dz * dz) * 0.5
+        dist = max(radius * distance_scale, 256.0)
+
+        az_rad = math.radians(angle_deg)
+        el_rad = math.radians(elevation_deg)
+        horiz = dist * math.cos(el_rad)
+        cam_x = cx - horiz * math.cos(az_rad)
+        cam_y = cy - horiz * math.sin(az_rad)
+        cam_z = cz + dist * math.sin(el_rad)
+
+        # Unreal Rotator: 65536 units = 360 degrees
+        yaw_deg = math.degrees(math.atan2(cy - cam_y, cx - cam_x))
+        pitch_deg = -math.degrees(math.atan2(cam_z - cz, max(horiz, 1e-6)))
+        yaw_uu = int(round((yaw_deg / 360.0) * 65536.0))
+        pitch_uu = int(round((pitch_deg / 360.0) * 65536.0))
+
+        return [
+            f"CAMERA MOVETO X={cam_x:.1f} Y={cam_y:.1f} Z={cam_z:.1f} PITCH={pitch_uu} YAW={yaw_uu} ROLL=0",
+            "VIEWPORT REDRAW",
+        ]
+
+    @staticmethod
+    def _sample_rgb_pixels(image: "Image.Image", max_dim: int = 256) -> Tuple[List[Tuple[int, int, int]], int, int]:
+        rgb = image.convert("RGB")
+        w, h = rgb.size
+        if max(w, h) > max_dim and min(w, h) > 0:
+            scale = max_dim / float(max(w, h))
+            rgb = rgb.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.BILINEAR)
+        pixels = list(rgb.get_flattened_data() if hasattr(rgb, "get_flattened_data") else rgb.getdata())
+        return pixels, rgb.size[0], rgb.size[1]
+
+    def analyze_lighting_and_hom(self, image: Optional["Image.Image"]) -> Dict[str, Any]:
+        """
+        Deterministic visual analyzer evaluating lighting contrast ratios and
+        suspected BSP Hall-of-Mirrors (HOM) / missing-texture anomalies.
+        """
+        if image is None:
+            return {"ok": False, "hom_suspected": False, "lighting_grade": "unavailable", "findings": ["no_image"], "metrics": {}}
+
+        pixels, w, h = self._sample_rgb_pixels(image)
+        if not pixels:
+            return {"ok": False, "hom_suspected": False, "lighting_grade": "empty", "findings": ["empty_image"], "metrics": {}}
+
+        raw_lumas = [int(round(0.299 * r + 0.587 * g + 0.114 * b)) for (r, g, b) in pixels]
+        sorted_lumas = sorted(raw_lumas)
+        n = len(sorted_lumas)
+        mean_luma = sum(sorted_lumas) / n
+        p10 = sorted_lumas[min(n - 1, max(0, int(0.10 * n)))]
+        p90 = sorted_lumas[min(n - 1, max(0, int(0.90 * n)))]
+        contrast_ratio = (p90 + 1.0) / (p10 + 1.0)
+        dark_ratio = sum(1 for v in sorted_lumas if v < 12) / n
+        overexposed_ratio = sum(1 for v in sorted_lumas if v > 245) / n
+        magenta_hom_ratio = sum(1 for r, g, b in pixels if r > 195 and b > 195 and g < 60) / n
+
+        findings: List[str] = []
+        hom_suspected = False
+        if magenta_hom_ratio >= 0.08:
+            hom_suspected = True
+            findings.append("suspected_hom_or_missing_texture_magenta")
+
+        # Check flat void strip tearing on image borders using spatial raw_lumas
+        border_indices = set()
+        for x in range(w):
+            border_indices.add(x)
+            border_indices.add((h - 1) * w + x)
+        for y in range(h):
+            border_indices.add(y * w)
+            border_indices.add(y * w + (w - 1))
+        border_dark = sum(1 for idx in border_indices if raw_lumas[idx] < 6) / max(len(border_indices), 1)
+        if border_dark > 0.92 and dark_ratio < 0.70 and mean_luma > 35:
+            hom_suspected = True
+            findings.append("suspected_void_border_tearing")
+
+        if dark_ratio >= 0.85 or mean_luma < 18.0:
+            lighting_grade = "too_dark"
+            findings.append("lighting_too_dark")
+        elif overexposed_ratio >= 0.65 or mean_luma > 235.0:
+            lighting_grade = "overexposed"
+            findings.append("lighting_overexposed")
+        elif contrast_ratio < 1.35 and (p90 - p10) < 20:
+            lighting_grade = "low_contrast"
+            findings.append("lighting_low_contrast")
+        else:
+            lighting_grade = "optimal"
+
+        ok = not hom_suspected and lighting_grade == "optimal"
+        return {
+            "ok": ok,
+            "hom_suspected": hom_suspected,
+            "lighting_grade": lighting_grade,
+            "findings": findings,
+            "metrics": {
+                "mean_luma": round(mean_luma, 2),
+                "p10_luma": p10,
+                "p90_luma": p90,
+                "contrast_ratio": round(contrast_ratio, 3),
+                "dark_ratio": round(dark_ratio, 4),
+                "overexposed_ratio": round(overexposed_ratio, 4),
+                "magenta_hom_ratio": round(magenta_hom_ratio, 4),
+            },
+        }
+
+    def verify_skybox_screenshot(self, image: Optional["Image.Image"]) -> Dict[str, Any]:
+        """
+        Verifies skybox screenshot content in the upper third of the viewport:
+        rejects flat black void, opaque red upper failure, or zero-variance solid fills.
+        """
+        if image is None:
+            return {"ok": False, "findings": ["no_image"], "metrics": {}}
+        base = self.analyze_viewport_quality(image)
+        if not base.get("ok"):
+            return {
+                "ok": False,
+                "findings": base.get("findings") or [base.get("reason", "viewport_quality_failed")],
+                "metrics": base,
+            }
+        pixels, w, h = self._sample_rgb_pixels(image)
+        upper = pixels[: max(w * max(h // 3, 1), 1)]
+        upper_n = max(len(upper), 1)
+        dark_ratio = sum(1 for r, g, b in upper if r < 18 and g < 18 and b < 18) / upper_n
+        mean_r = sum(p[0] for p in upper) / upper_n
+        mean_g = sum(p[1] for p in upper) / upper_n
+        mean_b = sum(p[2] for p in upper) / upper_n
+        var = sum(((p[0] - mean_r) ** 2 + (p[1] - mean_g) ** 2 + (p[2] - mean_b) ** 2) / 3.0 for p in upper) / upper_n
+        stddev = math.sqrt(var)
+
+        findings: List[str] = []
+        if dark_ratio >= 0.95:
+            findings.append("skybox_upper_black_void")
+        if stddev < 1.5:
+            findings.append("skybox_flat_solid_fill")
+
+        return {
+            "ok": len(findings) == 0,
+            "findings": findings,
+            "metrics": {
+                "upper_dark_ratio": round(dark_ratio, 4),
+                "upper_red_ratio": base.get("upper_red_ratio", 0.0),
+                "upper_stddev": round(stddev, 3),
+            },
+        }
 

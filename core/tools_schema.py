@@ -235,6 +235,36 @@ UNREALED_TOOLS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "build_skybox_environment",
+            "description": "Generates a complete UT99/GOTY Skybox Showcase Environment with a large thick observation platform, PlayerStart lit and tinted by the skybox atmosphere, and a watertight isolated sky chamber. Supports 5 showcase presets: day, night, space, alien, and hellfire.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "preset": {
+                        "type": "string",
+                        "enum": ["day", "night", "space", "alien", "hellfire"],
+                        "description": "Skybox showcase preset: 'day', 'night', 'space', 'alien', or 'hellfire'.",
+                    },
+                    "platform_width": {
+                        "type": "integer",
+                        "description": "Observation platform X width in Unreal units (default: 1536).",
+                    },
+                    "platform_length": {
+                        "type": "integer",
+                        "description": "Observation platform Y length in Unreal units (default: 1536).",
+                    },
+                    "platform_thickness": {
+                        "type": "integer",
+                        "description": "Observation platform Z thickness in Unreal units (default: 128).",
+                    },
+                },
+                "required": ["preset"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "rebuild_level",
             "description": "Executes full BSP CSG geometry compilation, lighting calculations, and bot AI path grid building.",
             "parameters": {
@@ -591,6 +621,101 @@ UNREALED_TOOLS: List[Dict[str, Any]] = [
                     "technical_trick": {"type": "string", "description": "The key technical secret or gotcha."},
                 },
                 "required": ["title", "category", "summary"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "inspect_t3d_scene",
+            "description": "Inspects live UnrealEd (via MAP EXPORT) or a T3D file: delta scene graph, Layer A craftsmanship lint, spatial assertions, and optional zero-GPU 4-view PNG preview.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "t3d_path": {"type": "string", "description": "Optional .t3d path (omit to export live UnrealEd map)."},
+                    "lint": {"type": "boolean", "description": "Run Layer A craftsmanship checks (default true)."},
+                    "include_contacts": {"type": "boolean", "description": "Include pairwise brush/actor contact graph."},
+                    "assertions": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Deterministic spatial assertions (e.g. ['has_playerstart', 'capsule_fit(PlayerStart)']).",
+                    },
+                    "render_preview_path": {"type": "string", "description": "Optional PNG path for offline 4-view quad render."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "manage_tx_checkpoint",
+            "description": "Manages UnrealEd undo/redo transactions and T3D checkpoints (checkpoint, rollback, undo, redo, list).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["checkpoint", "rollback", "undo", "redo", "list"],
+                        "description": "Transaction/checkpoint operation.",
+                    },
+                    "tag": {"type": "string", "description": "Checkpoint tag (default 'default')."},
+                    "source_t3d": {"type": "string", "description": "Optional source .t3d path for checkpoint."},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "convert_obj_to_semisolid_brush",
+            "description": "Converts a Wavefront .obj mesh into a watertight UT99 Semi-Solid (PolyFlags=32, 0 BSP cuts) .t3d brush.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "obj_path": {"type": "string", "description": "Path to input .obj mesh."},
+                    "out_t3d_path": {"type": "string", "description": "Optional output .t3d path."},
+                    "brush_name": {"type": "string", "description": "Brush name (default ScultaProp)."},
+                    "texture": {"type": "string", "description": "UT99 texture reference."},
+                    "scale_uu_per_meter": {"type": "number", "description": "Unreal Units per meter (default 64.0)."},
+                },
+                "required": ["obj_path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "synthesize_sculta_hero_prop",
+            "description": "Synthesizes a bespoke hero prop from a Sculta script or curated recipe (fortress_statue, desert_obelisk, desert_urn, moonbase_radar, moonbase_console) as both a Semi-Solid .t3d brush and UT99 binary _d.3d/_a.3d + .uc Vertex Mesh.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "recipe": {
+                        "type": "string",
+                        "enum": ["fortress_statue", "desert_obelisk", "desert_urn", "moonbase_radar", "moonbase_console"],
+                        "description": "Curated hero prop recipe.",
+                    },
+                    "sculta_code": {"type": "string", "description": "Optional custom Sculta-Pipe source."},
+                    "name": {"type": "string", "description": "Prop asset/brush name."},
+                    "texture": {"type": "string", "description": "UT99 texture override."},
+                    "compile_vertex_mesh": {"type": "boolean", "description": "Emit binary _d.3d/_a.3d + .uc Vertex Mesh (default true)."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_art_direction_pass",
+            "description": "Runs multi-angle visual critique (hero vista, landmark closeup, interior contrast, tactical overview) using live UnrealEd capture or headless T3D rendering, optionally applying automated lighting/contrast fixes.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "t3d_path": {"type": "string", "description": "Target .t3d map path (optional if UnrealEd is connected)."},
+                    "max_passes": {"type": "integer", "description": "Max iterative passes (1-4, default 2)."},
+                    "auto_apply": {"type": "boolean", "description": "Apply lighting/contrast directives between passes."},
+                },
             },
         },
     },

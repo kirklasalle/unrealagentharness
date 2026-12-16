@@ -1,7 +1,7 @@
 # Unreal Agent Harness (UAH) — Official Engineering & Product Roadmap (2026 – 2027)
 
 **Author & Lead Architect:** Kirk LaSalle & Antigravity AI Engineering  
-**Version:** v3.1.0  
+**Version:** v3.4.0  
 **Status:** Active & Executing  
 **Official Repository:** [https://github.com/kirklasalle/unrealagentharness](https://github.com/kirklasalle/unrealagentharness)  
 **Target Runtimes:** Unreal 1 (1998 Namesake / UE1), UT99 GOTY (UE1 / 469e), ChaosUT, Tactical Ops, Infiltration, Monster Hunt, Jailbreak, UT2003 (UE2), UT2004 (UE2.5), Unreal Engine 5.x  
@@ -17,10 +17,10 @@ The **Unreal Agent Harness** is dedicated to pioneering **autonomous, multi-gene
 │                        2026 - 2027 ROADMAP TRAJECTORY OVERVIEW                         │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │ Q3 2026 (v2.14 - v3.1)  │ Multi-Engine Architecture, Mind-to-World & Web Suite (DONE)  │
-│ Q4 2026 (v3.2 - v3.4)   │ Vision-to-World Reliability, Valley Fidelity & Cockpit UX   │
-│ Q1 2027 (v3.5 - v3.7)   │ Autonomous Level Synthesis Swarm & .nexus AMTP v3.0 Hub      │
-│ Q2 2027 (v3.8 - v3.9)   │ Headless CI/CD Level Testing, Bot Simulation & QA Regression │
-│ Q3-Q4 2027 (v4.0)       │ Cross-Engine Universal Level Transpiler (UE1 <-> UE2.5 <-> UE5)│
+│ Q4 2026 (v3.2 - v3.4)   │ MCP Server, 3D-Printer T3D Pipeline, Swarm, CI & Hardening   │
+│ Q1 2027 (v3.5 - v3.7)   │ Live UnrealEd + Botmatch Runtime Sign-Off & Dynamic Swarms   │
+│ Q2 2027 (v3.8 - v3.9)   │ Expanded Bot QA Simulation & Regression Benchmarks (DONE/v3.4)│
+│ Q3-Q4 2027 (v4.0)       │ Cross-Engine Universal Level Transpiler (Shipped Core v3.4)  │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -68,9 +68,9 @@ The **Unreal Agent Harness** is dedicated to pioneering **autonomous, multi-gene
 **Approved:** [`docs/PROPOSAL_Valley_Fortress_Vision_UI_Reliability_Elevation.md`](docs/PROPOSAL_Valley_Fortress_Vision_UI_Reliability_Elevation.md) — implementation authorized by Kirk LaSalle on 2026-08-30.
 
 - [x] **Reference-to-World foundation:** Separate red operator annotations from source pixels, extract clean edges, classify macro landmarks, and produce a reviewable normalized scene graph before geometry synthesis.
-- [ ] **Valley Fortress blockout gate:** Build skybox, valley silhouette, river axis, east fortress, west waterfall cliffs, and bridges as a measured macro blockout before adding foliage/detail.
-- [ ] **Runtime playability gate:** Validate PlayerStart capsule fit, support surfaces, pickup embedding, class/package availability, BSP warnings, map save output, and actual runtime boot before reporting success.
-- [ ] **Skybox acceptance test:** Verify `SkyZoneInfo`, sky package/texture resolution, visible FakeBackdrop surfaces, isolated chamber, and post-build screenshot content.
+- [x] **Valley Fortress blockout gate:** Automated macro-span, east/west balance, skybox, watertightness, and PlayerStart gate (`ValleyBlockoutGate.verify` in `core/runtime_qa.py`).
+- [x] **Runtime playability gate:** Watertight geometry, PlayerStart capsule fit, support surfaces, pickup embedding, log warning gates, and game-boot log certification (`RuntimeQACertifier.certify_map_package`).
+- [x] **Skybox acceptance test:** Verify `SkyZoneInfo`, isolated subtractive sky chamber, visible `FakeBackdrop` surfaces, clean sky textures, and skybox screenshot (`SkyboxAcceptanceGate.verify`).
 - [x] **Chat artifact foundation:** Add document/image/viewport attachments with size bounds, hashing, local staging, and removable per-turn state.
 - [x] **Provider/model restoration foundation:** Restore profile resolution and preserve the visible provider/model/base URL/key configuration tab.
 - [x] **Fast engine inventory foundation:** Add quick configured/common-path inventory and per-profile verification while retaining deep scan.
@@ -80,53 +80,61 @@ The **Unreal Agent Harness** is dedicated to pioneering **autonomous, multi-gene
 - [x] **Reference-driven macro compiler foundation:** Consume normalized reviewed landmarks to generate deterministic macro coordinates and a separate standard-detail blockout tool.
 - [x] **Runtime QA foundation:** Add deterministic map-save gating, actor-manifest checks, editor-log warning gates, and portable build manifests.
 - [x] **Observable build orchestration:** Report world, geometry, actor, and compile stages and stop on first command failure.
-- [ ] **Full runtime QA harness:** Add engine collision-fit queries, map identity confirmation, post-build screenshot analysis, and successful game boot confirmation.
-- [ ] **Engine-integrated runtime certification:** Verify actual UnrealEd collision support, visible map identity, skybox screenshot content, and successful player login after playtest.
+- [x] **Full runtime QA harness:** Add engine collision-fit queries, map identity confirmation, post-build screenshot analysis, and successful game boot confirmation (`core/runtime_qa.py`, `EngineController.certify_map_build`).
+- [ ] **Engine-integrated runtime certification:** Run live `UnrealEd.exe` + `UnrealTournament.exe` interactive sign-off against the new Phase 2.5 QA harness.
 - [x] **Viewport visual smoke gate foundation:** Detect empty captures and the known opaque/red upper-surface failure pattern.
 - [x] **Measured edge profile foundation:** Persist normalized per-column edge density alongside the scene graph.
 - [x] **Artifact multimodal adapters:** Pass bounded document/image parts to providers that explicitly support them.
 
-- [ ] **High-Fidelity 4K Viewport Inspection**:
-  - Win32 DPI-aware screen capture (`SetProcessDpiAwareness`) for multi-monitor 4K coordinate mapping.
-  - Multi-viewport capture (Top XY, Front XZ, Side YZ wireframe + 3D Textured perspective) combined into unified multi-modal vision prompts for Gemini 2.5 Pro/Flash and Claude 3.7.
-- [ ] **Automated Visual BSP Hole & HOM Glitch Detector**:
-  - AI vision agent analyzes rendered viewports after `MAP REBUILD` to visually detect unclosed polygons, Hall-of-Mirrors rendering bugs, or misaligned ceiling textures.
-  - Automatically issues corrective vertex adjustments and re-carves geometry.
-- [ ] **Lighting & Shadow Contrast Analyzer**:
-  - Evaluates ambient vs. key light contrast ratios to ensure competitive visual clarity for tournament deathmatch and CTF sightlines.
+- [x] **High-Fidelity 4K Viewport Inspection**:
+  - Win32 DPI-aware screen capture (`SetProcessDpiAwareness`) + child-HWND `PrintWindow` capture.
+  - Multi-viewport capture (Top XY, Front XZ, Side YZ + 3D perspective) and zero-GPU 4-view T3D software rendering.
+- [x] **Automated Visual BSP Hole & HOM Glitch Detector (`VisionInspector.analyze_lighting_and_hom`):**
+  - Deterministic pixel/border tearing and missing-texture magenta HOM inspection alongside `verify_skybox_screenshot`.
+- [x] **Lighting & Shadow Contrast Analyzer (`VisionInspector.analyze_lighting_and_hom`):**
+  - Evaluates p10/p90 luminance, contrast ratio, dark-void ratio, and overexposure grades (`optimal`, `too_dark`, `overexposed`, `low_contrast`).
+
+---
+
+### 🔌 Phase 2.5: `unrealed99-mcp`, Layer A Verification & Multi-Engine Drivers (Phases A–D)
+
+*Status: 🟢 Implemented & Verified (`docs/MCP_UNREALED99_GUIDE.md`)*
+
+- [x] **Phase A — Dedicated `unrealed99-mcp` Server (`server/mcp_unrealed.py`, `server/api_server.py`):** 7 fused tools (`ue_status`, `ue_inspect`, `ue_build`, `ue_exec`, `ue_tx`, `ue_capture`, `ue_playtest`), zero-token resources/prompts, `--root` symlink sandbox, `--read-only` mode, destructive-command guard, JSONL audit journal, and Streamable HTTP `POST /mcp` mount.
+- [x] **Phase B — Live Scene Graph, Layer A Critic & Zero-GPU Preview (`core/t3d_inspector.py`, `core/t3d_renderer.py`):** `MAP EXPORT` scene-graph parser, delta-first observer, UT99 `17x39` capsule-fit/floor-grounding/skybox/path-gap checks, 1-line spatial `assertions`, relational placement helpers (`place_on_floor`, `align_to_wall`, `connect_portal`), 4-view software PNG renderer, transaction/checkpoint rollback (`tx_checkpoint`, `tx_rollback`), log-sentinel sync, Win32 `PrintWindow` capture, and camera auto-framing.
+- [x] **Phase C — Pluggable Drivers & Sculta Sidecar (`core/drivers/`, `core/sculta_sidecar.py`):** `BaseEngineDriver` hierarchy (`UE1Win32Driver`, `UE2Win32Driver`, `UE5MCPDriver` for UE 5.8/5.9 HTTP MCP & 5.4–5.7 Remote Control), MIT-safe external `ScultaSidecar` subprocess bridge, and `.obj` -> `PolyFlags=32` Semi-Solid UT99 `.t3d` converter.
+- [x] **Phase D — Native OldUnreal 469e In-Process Bridge (`core/drivers/ue1_native_bridge.py`, `native/ue1_469e_bridge/`):** Loopback `127.0.0.1` JSON-RPC 2.0 C++ DLL scaffold (`UahEditorBridge.dll`) with bearer-token handshake, synchronous `GEditor->Exec`, `ULevel` collision queries, `UahAuditCommandlet.uc`, and `UCCCommandletRunner`.
 
 ---
 
 ### 🐝 Phase 3: Swarm Architecture & Multi-Agent Collaborative Design (Q1 2027)
 
-*Status: ⚪ Scheduled (v3.5.0 – v3.7.0)*
+*Status: 🟢 Implemented & Verified (`core/swarm_orchestrator.py`, `docs/PHASES_3_5_SWARM_CI_TRANSPILER_GUIDE.md`)*
 
-- [ ] **Specialized Agent Swarm Roles over `.nexus` AMTP v3.0**:
-  - 🏗️ **Master Architect Agent**: Designs high-level level flow, structural themes, and room topology.
-  - 🎨 **Aesthetic & Lighting Agent**: Solves color harmony, HSV values, accent strobe lights, and texture alignment.
-  - 🧭 **Navigation & Balance Agent**: Places PathNodes, JumpPads, and weapons; analyzes sightlines, choke points, and powerup timing.
-  - 👾 **Encounter & Objective Agent**: Places Invasion monster wave spawners, CTF flag bases, and Assault objectives.
-- [ ] **Real-Time Swarm Micro-Broadcasts**:
-  - Chirpy network integration broadcasting live milestone telemetry as agents build rooms in parallel.
+- [x] **Specialized Deterministic Swarm Roles over `.nexus` AMTP v3.0** *(current implementation executes deterministic 4-stage blackboard synthesis; dynamic LLM-driven sub-agent negotiation is Planned / R&D)*:
+  - 🏗️ **Master Architect Agent** (`MasterArchitectAgent`): Designs hub/wing topology, relational portals, semi-solid columns, and skybox chambers.
+  - 🎨 **Aesthetic & Lighting Agent** (`AestheticLightingAgent`): Solves HSV values (`LightHue`, `LightSaturation`, `LightBrightness`) and verified texture themes.
+  - 🧭 **Navigation & Balance Agent** (`NavigationBalanceAgent`): Places floor-cleared `PlayerStart`s, `<= 512 UU` `PathNode` lattices, and pickups.
+  - 👾 **Encounter & Objective Agent** (`EncounterObjectiveAgent`): Places DM powerups, CTF `FlagBase`s, RPG `TranslatorEvent`/NPCs, or ONS `PowerCore`s.
+- [x] **Real-Time Swarm Micro-Broadcasts**:
+  - Chirpy telemetry milestones & AMTP v3.0 inter-agent handoffs via `NexusBridge.broadcast_swarm_milestone` and `send_swarm_handoff`.
 
 ---
 
 ### 🧪 Phase 4: Headless CI/CD Level Synthesis & Automated Bot QA Testing (Q2 2027)
 
-*Status: ⚪ Scheduled (v3.8.0 – v3.9.0)*
+*Status: 🟢 Implemented & Verified (`tools/uah_build.py`, `core/bot_qa_simulator.py`)*
 
-- [ ] **Headless Map Compiler & Validator Pipeline**:
-  - CLI tool (`uah-build --preset onslaught_canyon --output ONS-Torlan-AI.ut2`) to procedurally synthesize and compile maps completely headlessly via `UCC.exe make` and script injection.
-- [ ] **Automated 16-Bot Simulation & Heatmap Logging**:
-  - Automated launching of Unreal Tournament in headless dedicated server mode with 16 AI bots.
-  - Generates death heatmaps, weapon pickup frequency charts, and navigation bottleneck reports.
+- [x] **Headless Map Compiler & Validator Pipeline**:
+  - CLI tool (`uah-build.bat` / `python -m tools.uah_build`) supporting `--preset`, `--swarm`, `--render-preview`, `--certify`, `--transpile-to`, and `--ucc-make`.
+- [x] **Automated 16-Bot Simulation & Heatmap Logging**:
+  - `BotSimulationQA` headless `UCC.exe server` launcher, log analyzer (death heatmap bins, pickup frequencies, navigation bottlenecks, `navigability_score`), and top-down PNG heatmap renderer.
 
 ---
 
 ### 🌐 Phase 5: Cross-Engine Universal Level Transpiler (Q3-Q4 2027)
 
-*Status: ⚪ Scheduled (v4.0.0)*
+*Status: 🟢 Implemented & Verified (`core/level_transpiler.py`)*
 
-- [ ] **Bidirectional Map Transpilation**:
-  - Convert classic UE1/UE2.5 maps (.unr / .ut2) into modern UE5 level packages (.umap) with Nanite mesh conversion and Lumen dynamic lighting.
-  - Down-sample UE5 geometry into watertight subtractive CSG BSP trees for retro UE1 engine preservation.
+- [x] **Bidirectional Map Transpilation**:
+  - `UniversalLevelTranspiler` via `uah.level_ir.v1`: `UE1 <-> UE2.5`, `UE1/UE2.5 -> UE5` (cm `.obj` meshes, `ue5_scene.json`, Lumen RGB lights, `import_to_ue5.py`), and `UE5 -> UE1` (grid-snapped watertight subtractive CSG `.t3d` validated by Layer A).

@@ -12,12 +12,16 @@ Official Repository: [https://github.com/kirklasalle/unrealagentharness](https:/
 
 ### 🏛️ Standards, Core Audits & Governance
 
-1. **[World-Class Documentation & Code Audit, UKS Cognitive Graph Memory & Jev Model Specification (v3.2.0)](09_WORLD_CLASS_DOCUMENTATION_AND_CODE_AUDIT_UKS_SPECIFICATION.md)**  
-   *Exhaustive code and documentation audit, Universal Knowledge System (UKS) cognitive graph memory, 4-pillar expertise compendium, 129/129 tests passing, and definitive evaluation of the TypeSafe AI Jev model (Score: 98.8/100).*
-2. **[Deep Hardcore Architecture, Design & Engineering Audit (v3.1.0)](08_DEEP_HARDCORE_CRITICAL_ARCHITECTURE_AND_ENGINEERING_AUDIT.md)**  
-   *Exhaustive 13-subsystem critical audit, CSG mathematical forensic analysis, Win32 IPC verification, thread safety hardening, security, and governance certification (Score: 97.7/100).*
-3. **[Comprehensive Software Application Audit & Critical Review](07_COMPREHENSIVE_SOFTWARE_APPLICATION_AUDIT.md)**  
-   *Gold-standard enterprise software audit, certified 96.25/100 world-class health score, 5-tier architecture analysis, critical reliability assessment, security audit, and AI model benchmarking.*
+1. **[MCP Server (`unrealed99-mcp`) & Phase A–D Guide](MCP_UNREALED99_GUIDE.md)**  
+   *Dedicated MCP `2025-11-25` server (7 tools, 4 resources, 3 prompts), Layer A Critic, zero-GPU quad renderer, pluggable drivers, and optional 32-bit OldUnreal 469e native bridge.*
+2. **[Phases 3–5 Guide: Swarm, Headless CI, Bot QA & Transpiler](PHASES_3_5_SWARM_CI_TRANSPILER_GUIDE.md)**  
+   *4-agent blackboard level swarm, headless CLI (`tools/uah_build.py`), botmatch heatmap QA, and bidirectional UE1 <-> UE2.5 <-> UE5 transpiler (`uah.level_ir.v1`).*
+3. **[World-Class Documentation & Code Audit, UKS Cognitive Graph Memory & Jev Model Specification (v3.3.0 Historical Snapshot)](09_WORLD_CLASS_DOCUMENTATION_AND_CODE_AUDIT_UKS_SPECIFICATION.md)**  
+   *Universal Knowledge System (UKS) cognitive graph memory, 4-pillar expertise compendium, and Planned / R&D evaluation of the TypeSafe AI Jev model.*
+4. **[Deep Hardcore Architecture, Design & Engineering Audit (v3.1.0 Historical)](08_DEEP_HARDCORE_CRITICAL_ARCHITECTURE_AND_ENGINEERING_AUDIT.md)**  
+   *Historical 13-subsystem CSG, Win32 IPC, and thread-safety audit.*
+5. **[Comprehensive Software Application Audit & Critical Review (v2.14.0 Historical)](07_COMPREHENSIVE_SOFTWARE_APPLICATION_AUDIT.md)**  
+   *Historical v2.14.0 5-tier architecture review and AI model benchmark notes.*
 4. **[Official Engineering & Product Roadmap (2026–2027)](../ROADMAP.md)**  
    *Phased multi-milestone roadmap covering engine hardening, multi-modal vision perception, multi-agent swarms over .nexus AMTP v3.0, and cross-engine transpilers.*
 3. **[Agentic Sacred Covenant & Kirk LaSalle's 10 Laws of AI Supremacy](../AGENTIC_SACRED_COVENANT.md)**  
@@ -105,15 +109,21 @@ All specialized in-editor skills are defined with YAML frontmatter in [`.agents/
 | **`advanced-unrealed-techniques`** | [`.agents/skills/advanced-unrealed-techniques/`](../.agents/skills/advanced-unrealed-techniques/SKILL.md) | Semi-solid brush rules (zero BSP cuts), poly flags bitmask catalog, zone portals, WarpZones, 1:16 scale skyboxes, 2D shape editor, and brush clipping. |
 | **`unrealed-viewport-setup`** | [`.agents/skills/unrealed-viewport-setup/`](../.agents/skills/unrealed-viewport-setup/SKILL.md) | Standard 4-viewport quad layout configuration and camera centering. |
 | **`valley-fortress-synthesis`** | [`.agents/skills/valley-fortress-synthesis/`](../.agents/skills/valley-fortress-synthesis/SKILL.md) | Procedural synthesis matching `Builderbutton_valley_01.jpg` with drawbridge, keep, and pine groves. |
+| **`desert-ruins-synthesis`** | [`.agents/skills/desert-ruins-synthesis/`](../.agents/skills/desert-ruins-synthesis/SKILL.md) | Procedural synthesis for Desert Ruins sandstone canyon, colonnade, and oasis pool. |
+| **`moonbase-crater-synthesis`** | [`.agents/skills/moonbase-crater-synthesis/`](../.agents/skills/moonbase-crater-synthesis/SKILL.md) | Procedural synthesis for low-gravity Moonbase Crater orbital outpost. |
+| **`unrealed-3d-printer-pipeline`** | [`.agents/skills/unrealed-3d-printer-pipeline/`](../.agents/skills/unrealed-3d-printer-pipeline/SKILL.md) | Monolithic 3D-printer T3D compilation, watertight validation, and self-healing repair loop. |
+| **`utron-map-curation`** | [`.agents/skills/utron-map-curation/`](../.agents/skills/utron-map-curation/SKILL.md) | Package inventory, staged working copies, and verification rules for UTron maps. |
 
 ---
 
-## 🛠️ Tooling & Utility Scripts
+## 🛠️ Tooling, Native Bridge & Engine Configs
 
-All UnrealScript and package utilities are consolidated under the [`tools/`](../tools/) directory:
-
-| Script | Type | Description |
+| Script / Guide | Type | Description |
 | :--- | :--- | :--- |
+| [`tools/uah_build.py`](../tools/uah_build.py) / [`uah-build.bat`](../uah-build.bat) | CLI / Batch | Headless CI builder, 4-view quad preview renderer, and QA certifier. |
+| [`launch_mcp_unrealed99.bat`](../launch_mcp_unrealed99.bat) | Batch | Launches the `unrealed99-mcp` stdio JSON-RPC 2.0 server. |
+| [`native/ue1_469e_bridge/README.md`](../native/ue1_469e_bridge/README.md) | C++ / UnrealScript | 32-bit OldUnreal 469e DLL bridge (`UahEditorBridge.dll`) & `UahAuditCommandlet.uc`. |
+| [`config/engines/README.md`](../config/engines/README.md) | TOML Overlays | Pluggable declarative engine profiles (`config/engines/*.toml`). |
 | [`Compile-UnrealScript.ps1`](../tools/Compile-UnrealScript.ps1) | PowerShell | Automated `UCC.exe make` compiler with automatic safety backups. |
 | [`Extract-UnrealScript.ps1`](../tools/Extract-UnrealScript.ps1) | PowerShell | Automated `UCC.exe batchexport` tool to unpack `.uc` source trees from binary `.u` packages. |
 | [`Extract_All_Scripts.bat`](../tools/Extract_All_Scripts.bat) | Batch | One-click batch wrapper to decompile all base engine and mod scripts. |
@@ -124,7 +134,7 @@ All UnrealScript and package utilities are consolidated under the [`tools/`](../
 
 The official standalone public documentation website is housed under [`public_html/`](../public_html/):
 
-- **`index.html`**: Main portal with hero crest, certified 96.25/100 health badge, GitHub integration, and procedural CSG generator.
+- **`index.html`**: Main portal with hero crest, `v3.4.0` verified test screengrab showcase, GitHub integration, and procedural CSG generator.
 - **`timeline.html`**: Interactive 28-year timeline celebrating the Unreal Continuum (1998 to 2026+).
 - **`mods.html`**: Universal modding and total conversion showcase celebrating community creators.
 - **`architecture.html`**: Full 5-tier architecture, IPC communication, and Win32 automation guide.

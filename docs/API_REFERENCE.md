@@ -1,233 +1,79 @@
-# UnrealEd 3.0 Agent Bridge API Reference (OpenAPI 3.0 & WebSocket)
+# Unreal Agent Harness REST, WebSocket & MCP HTTP API Reference (`v3.4.0`)
 
-The **UnrealEd Agent Bridge Server** exposes an asynchronous HTTP REST API (port `9090`) and a real-time WebSocket event bus (port `9091`) allowing external AI agents, Python scripts, and MCP servers to control UnrealEd 3.0.
+The UAH automation server (`server/api_server.py`) exposes authenticated HTTP REST endpoints, a Streamable HTTP Model Context Protocol (`POST /mcp`) endpoint, and a live `Editor.log` WebSocket stream (`WS /ws/logs`).
 
-Base URL: `http://127.0.0.1:9090`  
-WebSocket URL: `ws://127.0.0.1:9091`
-
----
-
-## 1. REST Endpoints
-
-### 1.1 `POST /v1/exec` — Execute UnrealEd Commands
-Executes one or more raw UnrealEd 3 console commands sequentially in `UEditorEngine`.
-
-**Request Body:**
-```json
-{
-  "commands": [
-    "BRUSH BUILD BOX X=1024 Y=1024 Z=512",
-    "BRUSH SUBTRACT",
-    "POLY SELECT ALL",
-    "POLY SET TEXTURE=HumanFloor.Floors.metal_flr01",
-    "ACTOR ADD CLASS=Light",
-    "MAP REBUILD",
-    "PATHS BUILD"
-  ]
-}
-```
-
-**Response (200 OK):**
-```json
-{
-  "success": true,
-  "execution_time_ms": 84.2,
-  "executed_count": 7,
-  "results": [
-    {"command": "BRUSH BUILD BOX...", "status": "OK", "log": ""},
-    {"command": "BRUSH SUBTRACT", "status": "OK", "log": "Subtracted brush."},
-    {"command": "MAP REBUILD", "status": "OK", "log": "BSP built: 6 polys."},
-    {"command": "PATHS BUILD", "status": "OK", "log": "1 PathNodes connected."}
-  ]
-}
-```
+- **Default Base URL:** `http://127.0.0.1:9090`
+- **WebSocket URL:** `ws://127.0.0.1:9090/ws/logs`
+- **CORS Policy:** Restricted strictly to loopback origins (`127.0.0.1` / `localhost` on ports `3000`, `5173`, `8000`, `8080`, `9090`).
 
 ---
 
-### 1.2 `GET /v1/state` — Get Editor & Level State
-Returns the current active level status, actor counts, and selection information.
+## 1. Authentication
 
-**Response (200 OK):**
-```json
-{
-  "connected": true,
-  "unrealed_pid": 14220,
-  "active_map": "DM-1on1-Mixer.ut2",
-  "actor_count": 142,
-  "brush_count": 18,
-  "selected_actors": ["Light_4", "PathNode_12"],
-  "builder_brush": {
-    "shape": "Box",
-    "dimensions": [1024, 1024, 512]
-  },
-  "grid": {
-    "size": 16,
-    "enabled": true
-  }
-}
-```
+Every `/api/*` endpoint, `POST /mcp`, and `WS /ws/logs` requires Bearer token authentication:
+
+- Set `UAH_API_TOKEN` in the environment before launching `server/api_server.py`, or let the server generate a CSPRNG token at startup (`app.state.api_token`, logged in masked form as `<prefix>...`).
+- Pass `Authorization: Bearer <token>` on all HTTP requests (`401 Unauthorized` when missing or mismatched).
+- For `WS /ws/logs`, pass either `Authorization: Bearer <token>` or `?token=<token>` (`1008 Policy Violation` close when invalid).
 
 ---
 
-### 1.3 `GET /v1/actors` — Query Level Actors
-Retrieves a list of actors in the active level with optional filtering.
+## 2. REST Endpoints
 
-**Query Parameters:**
-* `class` (optional, string): Filter by class name (e.g. `PathNode`, `Light`, `PlayerStart`).
-* `tag` (optional, string): Filter by actor tag.
+### `GET /api/status`
+Returns active engine connection state, attached window handle, active engine profile summary, active LLM profile, and API version (`3.4.0`).
 
-**Response (200 OK):**
+### `GET /api/engine/profiles`
+Lists all configured multi-engine profiles (`ut99_goty`, `ut99_utron`, `ut99_chaosut`, `ut99_tacticalops`, `ut2003`, `ut2004`, `ut2004_utron2004`, `ue5`, plus any custom `config/engines/*.toml` profiles).
+
+### `POST /api/engine/switch`
+Switches the active target engine profile.
 ```json
 {
-  "count": 2,
-  "actors": [
-    {
-      "name": "PathNode_0",
-      "class": "PathNode",
-      "location": [0, 0, 32],
-      "tag": "None"
-    },
-    {
-      "name": "PlayerStart_0",
-      "class": "PlayerStart",
-      "location": [256, 0, 40],
-      "tag": "RedSpawn"
-    }
-  ]
+  "engine_id": "ut99_goty"
 }
 ```
+
+### `POST /api/exec`
+Executes staged UnrealEd commands on the active engine controller.
+```json
+{
+  "commands": ["BRUSH MOVETO X=0 Y=0 Z=0", "ACTOR ADD CLASS=Engine.Light", "MAP REBUILD"],
+  "allow_destructive": false
+}
+```
+> Destructive commands (`MAP NEW`, `ACTOR DELETE`, `OBJ GARBAGE`, multiline destructive payloads) are rejected with HTTP `400` unless `"allow_destructive": true` is explicitly passed.
+
+### `POST /api/spawn_actor`
+Moves the builder brush to `[x, y, z]` and spawns the requested Unreal actor class (`ACTOR ADD CLASS=...`).
+```json
+{
+  "actor_class": "Botpack.ShockRifle",
+  "location": [256.0, 0.0, 48.0]
+}
+```
+
+### `POST /api/chat`
+Routes a natural-language prompt through `LLMEngine` (35 tool definitions + UKS RAG context) and returns assistant text plus executed tool trace.
+```json
+{
+  "message": "Inspect the current map layout and check PlayerStart clearances.",
+  "include_viewport": false
+}
+```
+
+### `GET /api/viewport`
+Captures the active UnrealEd viewport and returns a base64-encoded PNG image plus HOM/contrast analysis.
 
 ---
 
-### 1.4 `POST /v1/actors/spawn` — Parametric Actor Spawning
-Spawns an actor of a given class at exact 3D coordinates.
+## 3. Embedded MCP Over HTTP (`POST /mcp` & `GET /api/mcp/info`)
 
-**Request Body:**
-```json
-{
-  "actor_class": "XWeapons.ShockRiflePickup",
-  "location": [512, 256, 40],
-  "properties": {
-    "DrawScale": 1.2,
-    "Tag": "SuperWeapon"
-  }
-}
-```
-
-**Response (200 OK):**
-```json
-{
-  "success": true,
-  "spawned_name": "ShockRiflePickup_0",
-  "actor_class": "XWeapons.ShockRiflePickup",
-  "location": [512, 256, 40]
-}
-```
+- **`GET /api/mcp/info`:** Returns `serverInfo` (`{"name": "unrealed99-mcp", "version": "3.4.0"}`), supported tools (`ue_status`, `ue_inspect`, `ue_build`, `ue_exec`, `ue_tx`, `ue_capture`, `ue_playtest`), and read-only / sandbox configuration.
+- **`POST /mcp`:** Dispatches JSON-RPC 2.0 MCP (`2025-11-25`) requests directly through the sandboxed `mcp_server` (`roots=[_REPO_ROOT], read_only=True`). Notifications return HTTP `204`.
 
 ---
 
-### 1.5 `POST /v1/bsp/create` — Parametric CSG Room Builder
-Constructs a complete subtractive or additive room with dimensions and optional lighting/texture settings.
+## 4. WebSocket Log Stream (`WS /ws/logs`)
 
-**Request Body:**
-```json
-{
-  "shape": "Box",
-  "operation": "Subtract",
-  "dimensions": [2048, 2048, 512],
-  "location": [0, 0, 0],
-  "texture": "Industrial.Walls.metalwall01",
-  "add_light": true,
-  "light_brightness": 180
-}
-```
-
-**Response (200 OK):**
-```json
-{
-  "success": true,
-  "message": "Created 2048x2048x512 Subtraction Room with Light at [0, 0, 0]"
-}
-```
-
----
-
-### 1.6 `POST /v1/build` — Trigger Rebuilding Pipeline
-Executes geometry, lighting, or path rebuilding operations.
-
-**Request Body:**
-```json
-{
-  "build_geometry": true,
-  "build_lighting": true,
-  "build_paths": true,
-  "check_errors": true
-}
-```
-
-**Response (200 OK):**
-```json
-{
-  "success": true,
-  "geometry_status": "OK",
-  "lighting_status": "OK",
-  "paths_status": "OK",
-  "error_check": {
-    "total_errors": 0,
-    "warnings": 0
-  }
-}
-```
-
----
-
-### 1.7 `GET /v1/viewport/screenshot` — 3D Viewport Capture
-Captures the active perspective viewport as a high-resolution PNG image for multimodal vision models.
-
-**Response (200 OK):**
-* `Content-Type: image/png`
-* Binary PNG image stream.
-
----
-
-### 1.8 `POST /v1/game/test` — Instant Match Playtesting
-Launches a standalone playtest instance of UT2004 with the current map.
-
-**Request Body:**
-```json
-{
-  "map": "Current",
-  "game_type": "UTron2004.UTronArcadeClassic",
-  "bots": 4,
-  "spectator": false
-}
-```
-
-**Response (200 OK):**
-```json
-{
-  "success": true,
-  "launched_pid": 16840,
-  "command_line": "UT2004.exe Current.ut2?game=UTron2004.UTronArcadeClassic?NumBots=4"
-}
-```
-
----
-
-## 2. WebSocket Real-Time Event Bus (`ws://127.0.0.1:9091`)
-
-Connect to the WebSocket endpoint for continuous real-time streaming:
-
-### Event Types Dispatched:
-1. `log_entry`: Streamed lines from `GLog` and `Editor.log`.
-   ```json
-   {"event": "log_entry", "timestamp": 1724184000.12, "source": "UEditorEngine", "line": "BSP Rebuilt: 12 Polygons, 6 Nodes."}
-   ```
-2. `editor_connected`: Emitted when the bridge establishes contact with `UnrealEd.exe`.
-   ```json
-   {"event": "editor_connected", "pid": 14220}
-   ```
-3. `chat_token`: Streamed LLM inference response tokens for the In-Editor Chat Cockpit.
-   ```json
-   {"event": "chat_token", "delta": "I have created the 2048x2048 arena."}
-   ```
+Streams newly tailed lines from the active UnrealEd / engine log file in real time using offloaded background polling. Clients that do not authenticate with a valid token are closed with code `1008`.

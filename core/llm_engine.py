@@ -5,6 +5,7 @@ Executes tool calls directly in UnrealEd via EngineController and FormulaEngine,
 """
 
 import json
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -19,6 +20,7 @@ from .memory_engine import MemoryEngine
 from .nexus_bridge import NexusBridge
 from .pathing_engine import PathingEngine
 from .tools_schema import UNREALED_TOOLS
+from .ue1_constants import PathSandbox, find_destructive_command
 from .vision_inspector import VisionInspector
 
 logger = get_logger("LLMEngine", "llm_engine.log")
@@ -60,6 +62,7 @@ class LLMEngine:
         controller: Optional[EngineController] = None,
         nexus_bridge: Optional[NexusBridge] = None,
         memory_engine: Optional[MemoryEngine] = None,
+        sandbox_roots: Optional[List[Path]] = None,
     ):
         self.config_mgr = config_mgr or ConfigManager()
         self.controller = controller or EngineController(self.config_mgr)
@@ -68,6 +71,8 @@ class LLMEngine:
         self.pathing_engine = PathingEngine(self.config_mgr)
         self.vision_inspector = VisionInspector()
         self.memory_engine = memory_engine or MemoryEngine()
+        self._explicit_sandbox_roots = sandbox_roots
+        self.sandbox = self._build_sandbox(sandbox_roots)
 
         # Seed documentation knowledge base into memory index
         try:
@@ -77,9 +82,20 @@ class LLMEngine:
 
         logger.info("LLMEngine initialized with native tool calling and MemoryEngine integration.")
 
+    def _build_sandbox(self, explicit_roots: Optional[List[Path]] = None) -> PathSandbox:
+        if explicit_roots is not None:
+            return PathSandbox(explicit_roots)
+        repo_root = Path(__file__).resolve().parent.parent
+        roots: List[Path] = [repo_root, Path(tempfile.gettempdir())]
+        if getattr(self.controller, "system_dir", None):
+            roots.append(Path(self.controller.system_dir))
+            roots.append(Path(self.controller.system_dir).parent)
+        return PathSandbox(roots)
+
     def _refresh_context(self) -> None:
         """Refreshes pathing engine, controller paths, and system prompt context after an engine switch."""
         self.controller._refresh_paths()
+        self.sandbox = self._build_sandbox(self._explicit_sandbox_roots)
         self.pathing_engine = PathingEngine(self.config_mgr)
         active_prof = self.config_mgr.get_active_engine_profile()
         logger.info(f"LLMEngine context refreshed for: '{active_prof.get('name', 'Unknown')}'")
@@ -177,7 +193,7 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
 
         try:
             if tool_name == "analyze_reference_image":
-                image_path = arguments.get("image_path", "")
+                image_path = str(self.sandbox.check_path(str(arguments.get("image_path", ""))))
                 graph = self.vision_inspector.analyze_reference(image_path)
                 source = graph.get("source", {})
                 self.memory_engine.record_reference_analysis(
@@ -190,8 +206,8 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
                 return {"status": "success", "scene_graph": graph}
 
             if tool_name == "build_reference_valley_blockout":
-                scene_graph_path = arguments.get("scene_graph_path", "")
-                graph = json.loads(Path(scene_graph_path).read_text(encoding="utf-8"))
+                scene_graph_path = self.sandbox.check_path(str(arguments.get("scene_graph_path", "")))
+                graph = json.loads(scene_graph_path.read_text(encoding="utf-8"))
                 cmds = self.formula_engine.generate_ut99_verdant_mountain_valley(
                     system_dir=self.controller.system_dir,
                     detail_level="standard",
@@ -202,7 +218,8 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
 
             if tool_name == "validate_generated_map":
                 actor_file = arguments.get("actor_file", "")
-                report = self.controller.validate_generated_map(Path(actor_file) if actor_file else None)
+                actor_p = self.sandbox.check_path(str(actor_file)) if actor_file else None
+                report = self.controller.validate_generated_map(actor_p)
                 return {"status": "success" if report.get("ok") else "failed", "validation": report}
 
             if tool_name == "inspect_viewport_quality":
@@ -245,6 +262,13 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
 
             if tool_name == "execute_unrealed_commands":
                 cmds = arguments.get("commands", [])
+                if not bool(arguments.get("allow_destructive", False)):
+                    bad_cmd = find_destructive_command(cmds)
+                    if bad_cmd:
+                        return {
+                            "status": "error",
+                            "error": f"Destructive command '{bad_cmd}' blocked without allow_destructive=true.",
+                        }
                 results = self.controller.execute_batch(cmds)
                 self.memory_engine.record_build_event(active_engine, "Custom Batch Commands", len(cmds))
                 return {"status": "success", "results": results}
@@ -360,6 +384,28 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
                 self.nexus_bridge.report_build_event("ut99", f"Built Outdoor World ({w_type}, {detail})", f"{len(cmds)} cmds")
                 self.memory_engine.record_build_event("ut99_goty", f"Outdoor World ({w_type}, {detail})", len(cmds))
                 return {"status": "success", "world_type": w_type, "commands": len(cmds), "detail_level": detail}
+
+            elif tool_name == "build_skybox_environment":
+                preset = str(arguments.get("preset", "day")).lower()
+                p_width = int(arguments.get("platform_width", 1536))
+                p_length = int(arguments.get("platform_length", 1536))
+                p_thickness = int(arguments.get("platform_thickness", 128))
+                cmds = self.formula_engine.generate_ut99_skybox_environment(
+                    preset=preset,
+                    system_dir=self.controller.system_dir,
+                    platform_width=p_width,
+                    platform_length=p_length,
+                    platform_thickness=p_thickness,
+                )
+                results = self.controller.execute_batch(cmds)
+                self.nexus_bridge.report_build_event("ut99", f"Built Skybox Showcase ({preset})", f"{len(cmds)} cmds")
+                self.memory_engine.record_build_event("ut99_goty", f"Skybox Showcase ({preset})", len(cmds))
+                return {
+                    "status": "success",
+                    "preset": preset,
+                    "commands": len(cmds),
+                    "platform": f"{p_width}x{p_length}x{p_thickness}",
+                }
 
             elif tool_name == "build_path_lattice":
                 bounds = tuple(arguments.get("bounds", [-1024, -1024, -200, 1024, 1024, -200]))
@@ -526,6 +572,78 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
                 )
                 return {"status": "success" if ok else "failed", "title": title}
 
+            elif tool_name == "inspect_t3d_scene":
+                t3d_arg = arguments.get("t3d_path")
+                t3d_p = self.sandbox.check_path(str(t3d_arg)) if t3d_arg else None
+                report = self.controller.inspect_live_scene(
+                    t3d_path=t3d_p,
+                    lint=bool(arguments.get("lint", True)),
+                    include_contacts=bool(arguments.get("include_contacts", False)),
+                    assertions=arguments.get("assertions"),
+                )
+                preview_path = arguments.get("render_preview_path")
+                if preview_path and report.get("file"):
+                    from .t3d_renderer import render_t3d_to_file
+                    safe_preview = self.sandbox.check_path(str(preview_path))
+                    report["preview"] = render_t3d_to_file(Path(report["file"]), safe_preview)
+                return report
+
+            elif tool_name == "manage_tx_checkpoint":
+                action = arguments.get("action", "list")
+                tag = arguments.get("tag", "default")
+                if action == "checkpoint":
+                    src = arguments.get("source_t3d")
+                    src_p = self.sandbox.check_path(str(src)) if src else None
+                    return self.controller.tx_checkpoint(tag=tag, source_t3d=src_p)
+                if action == "rollback":
+                    return self.controller.tx_rollback(tag=tag)
+                if action == "undo":
+                    return self.controller.tx_undo()
+                if action == "redo":
+                    return self.controller.tx_redo()
+                return {"success": True, "checkpoints": self.controller.list_checkpoints()}
+
+            elif tool_name == "convert_obj_to_semisolid_brush":
+                from .sculta_sidecar import obj_to_ut99_semisolid_t3d
+                obj_p = self.sandbox.check_path(str(arguments["obj_path"]))
+                default_out = self.controller.system_dir / f"{obj_p.stem}_semisolid.t3d"
+                out_p = self.sandbox.check_path(str(arguments.get("out_t3d_path") or default_out))
+                return obj_to_ut99_semisolid_t3d(
+                    obj_path=obj_p,
+                    out_t3d_path=out_p,
+                    brush_name=arguments.get("brush_name", "ScultaProp"),
+                    texture=arguments.get("texture", "UTtech1.Wall.bmwall3"),
+                    scale_uu_per_meter=float(arguments.get("scale_uu_per_meter", 64.0)),
+                )
+
+            elif tool_name == "synthesize_sculta_hero_prop":
+                from .sculta_sidecar import ScultaSidecar
+                recipe = arguments.get("recipe")
+                prop_name = arguments.get("name") or (recipe or "ScultaProp")
+                out_dir = self.controller.system_dir if self.controller.system_dir.exists() else (Path(__file__).resolve().parent.parent / "logs" / "sculta_props")
+                return ScultaSidecar.synthesize_prop(
+                    sculta_code=arguments.get("sculta_code", ""),
+                    output_dir=out_dir,
+                    name=prop_name,
+                    target_engine=self.config_mgr.get_active_engine_id(),
+                    texture=arguments.get("texture"),
+                    allow_npx_fallback=bool(arguments.get("allow_npx_fallback", False)),
+                    compile_vertex_mesh=bool(arguments.get("compile_vertex_mesh", True)),
+                    fallback_to_procedural=True,
+                    recipe=recipe or "fortress_statue",
+                )
+
+            elif tool_name == "run_art_direction_pass":
+                from .art_director import VisualArtDirector
+                t3d_arg = arguments.get("t3d_path")
+                t3d_p = self.sandbox.check_path(str(t3d_arg)) if t3d_arg else None
+                return VisualArtDirector.run_art_direction_loop(
+                    t3d_path=t3d_p,
+                    controller=self.controller,
+                    max_passes=int(arguments.get("max_passes", 2)),
+                    auto_apply=bool(arguments.get("auto_apply", False)),
+                )
+
             else:
                 return {"status": "error", "error": f"Unknown tool '{tool_name}'"}
 
@@ -552,21 +670,33 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
         normalized_artifacts = self._normalize_artifacts(artifacts or [], profile)
         logger.info(f"Dispatching chat to provider '{provider}' (Model: '{model}')")
 
-        # Handle local offline Ollama / LM Studio or OpenAI-compatible
-        if provider in ["openai", "openrouter", "groq", "deepseek", "ollama", "lmstudio"]:
-            return self._chat_openai_compatible(user_message, history, profile, system_prompt, normalized_artifacts)
+        # Dispatch by provider family: Gemini, Anthropic, or OpenAI-compatible (all remaining providers)
+        if provider == "google":
+            return self._chat_gemini(user_message, history, profile, system_prompt, normalized_artifacts)
         elif provider == "anthropic":
             return self._chat_anthropic(user_message, history, profile, system_prompt, normalized_artifacts)
         else:
-            # Default to Google Gemini
-            return self._chat_gemini(user_message, history, profile, system_prompt, normalized_artifacts)
+            return self._chat_openai_compatible(user_message, history, profile, system_prompt, normalized_artifacts)
 
-    @staticmethod
-    def _normalize_artifacts(artifacts: List[Dict[str, Any]], profile: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """Returns bounded, provider-safe artifact metadata and payload data."""
+    def _normalize_artifacts(
+        self,
+        artifacts: List[Dict[str, Any]],
+        profile: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        """Returns bounded, sandboxed, provider-safe artifact metadata and payload data."""
         normalized: List[Dict[str, Any]] = []
         for artifact in artifacts[:8]:
-            path = Path(str(artifact.get("path", "")))
+            raw_path = str(artifact.get("path", "")).strip()
+            if not raw_path:
+                continue
+            try:
+                path = self.sandbox.check_path(raw_path)
+            except PermissionError:
+                logger.warning(f"Blocked out-of-sandbox artifact path: {raw_path}")
+                continue
+            if path.name.lower().startswith("llm_profiles") or path.suffix.lower() == ".env":
+                logger.warning(f"Blocked credential-bearing artifact: {path.name}")
+                continue
             if not path.is_file() or path.stat().st_size > 8 * 1024 * 1024:
                 continue
             entry = {"name": path.name, "kind": artifact.get("kind", "document"),
@@ -582,10 +712,11 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
                 entry["mime_type"] = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
             if artifact.get("scene_graph_path"):
                 try:
-                    scene_graph = json.loads(Path(str(artifact["scene_graph_path"])).read_text(encoding="utf-8"))
+                    sg_path = self.sandbox.check_path(str(artifact["scene_graph_path"]))
+                    scene_graph = json.loads(sg_path.read_text(encoding="utf-8"))
                     names = [item.get("id", "") for item in scene_graph.get("landmarks", [])]
                     entry["text"] = "Reference scene graph landmarks: " + ", ".join(filter(None, names))
-                except (OSError, json.JSONDecodeError):
+                except (PermissionError, OSError, json.JSONDecodeError):
                     pass
             normalized.append(entry)
         return normalized
@@ -598,17 +729,19 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
         provider = profile.get("provider", "")
         base_url = str(profile.get("base_url", "")).rstrip("/")
         api_key = profile.get("api_key", "")
-        if provider in {"ollama", "lmstudio"}:
+        if provider == "anthropic":
+            return {"ok": bool(api_key), "provider": provider, "message": "Anthropic profile configured; live model ping unavailable."}
+        elif provider == "google":
+            url = f"{base_url}/models"
+            headers = {"x-goog-api-key": api_key} if api_key else {}
+        elif provider in {"ollama", "lmstudio"}:
             url = f"{base_url}/models"
             headers = {}
-        elif provider == "google":
-            url = f"{base_url}/models?key={api_key}"
-            headers = {}
-        elif provider in {"openai", "openrouter", "groq", "deepseek"}:
+        elif base_url:
             url = f"{base_url}/models"
             headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         else:
-            return {"ok": bool(api_key), "provider": provider, "message": "Profile configured; provider-specific live check is unavailable."}
+            return {"ok": bool(api_key), "provider": provider, "message": "Profile configured; no base_url specified for live check."}
         try:
             request = Request(url, headers=headers, method="GET")
             with urlopen(request, timeout=8) as response:
@@ -690,7 +823,7 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
         api_key = profile.get("api_key", "")
         model = profile.get("model", "gemini-2.5-flash")
         base_url = profile.get("base_url", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
-        url = f"{base_url}/models/{model}:generateContent?key={api_key}"
+        url = f"{base_url}/models/{model}:generateContent"
 
         contents = []
         if history:
@@ -718,7 +851,10 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
             payload["tools"] = _tools_to_gemini_schema(UNREALED_TOOLS)
 
         try:
-            req = Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+            headers = {"Content-Type": "application/json"}
+            if api_key:
+                headers["x-goog-api-key"] = api_key
+            req = Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
             with urlopen(req, timeout=45) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
 
@@ -856,8 +992,8 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
             if not api_key:
                 return {"ok": False, "models": fallback_models["google"], "message": "API key required to fetch Google Gemini models."}
             try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
-                req = Request(url, headers={"User-Agent": "UnrealAgentHarness"})
+                url = "https://generativelanguage.googleapis.com/v1beta/models"
+                req = Request(url, headers={"User-Agent": "UnrealAgentHarness", "x-goog-api-key": api_key})
                 with urlopen(req, timeout=10) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 models = []
@@ -942,4 +1078,5 @@ ACTIVE ENGINE SPECIFIC GUIDELINES:
             except Exception as e:
                 logger.debug(f"{provider} model query note: {e}")
 
+            f_list = fallback_models.get(provider, fallback_models["custom"])
             return {"ok": True, "models": f_list, "message": f"{provider.capitalize()} catalog loaded ({len(f_list)} suggested models)."}

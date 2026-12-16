@@ -106,6 +106,10 @@ class LearningEngine:
         """Retrieves all curriculum entries for a specific category."""
         return self.query_academy("", category=category, limit=100)
 
+    def get_all_lessons(self, limit: int = 100) -> List[Dict[str, Any]]:
+        """Retrieves all curriculum and ingested academy lessons across categories."""
+        return self.query_academy("", category=None, limit=limit)
+
     def _ensure_curriculum_seeded(self):
         """Pre-seeds the lifelong memory with legendary Unreal techniques, 3D illusions, and classic map recipes."""
         existing = self.memory_engine.query_wisdom("academy_", limit=1)
@@ -379,6 +383,62 @@ class LearningEngine:
             technical_trick="Scatter trees with varying species index (`Tree1`, `Tree2`, `Tree3`, `Tree6`) to break visual tiling across expansive mountain vistas.",
             tags="procedural_foliage,poisson_scatter,tree_clustering,actor_budgeting",
             author_reference="UAH World Synthesis Standards",
+        )
+
+        self.ingest_knowledge_entry(
+            category="tutorials",
+            title="🏭 UnrealEd 3D-Printer Monolithic T3D Pipeline & Self-Healing",
+            summary="Compiles multi-brush UT99/GOTY worlds like a 3D printer via integer-grid watertight validation, texture aliasing, atomic *_Complete.t3d import, and iterative log-driven self-healing.",
+            engine_target="UE1 / UT99 / OldUnreal 469e",
+            step_by_step=[
+                "1. Texture Sanitization: Map legacy texture aliases (`ShaneSky.DaySky1` -> `ShaneDay.Daysky`, `GenEarth.Water1` -> `GenFluid.Water.Water1`, `NaliCast.Bwood` -> `ShaneChurch.Bwood`) and load all referenced .utx packages via `OBJ LOAD` before importing.",
+                "2. Watertight Geometry Check: Verify every brush has finite integer vertices, closed volume bounds, unit-length outward face normals (`cross(V1-V0, V2-V0)`), and zero duplicate/degenerate vertices.",
+                "3. Atomic Monolithic Emission: Assemble ordered Subtractive/Additive/Semi-Solid brushes, ZoneInfo/SkyZoneInfo, Lights, PathNodes, and Pickups into `<World>_Complete.t3d` and execute `MAP IMPORT FILE=\"<World>_Complete.t3d\"` followed by `MAP CHECK`, `MAP REBUILD`, `PATHS BUILD`, and `FLUSH`.",
+                "4. Self-Healing Loop: Inspect UnrealEd log deltas for `missing_texture`, `failed_load`, or BSP errors; automatically run `repair_t3d_file` and re-execute up to 3 healing passes until compiled cleanly.",
+            ],
+            technical_trick="Collapsing dozens of staggered `BRUSH IMPORT` + `BRUSH ADD/SUBTRACT` roundtrips into one atomic `MAP IMPORT` of a pre-validated monolithic T3D prevents half-built clipboard desyncs and floating disconnected geometry.",
+            t3d_commands=[
+                "OBJ LOAD FILE=..\\Textures\\GenEarth.utx PACKAGE=GenEarth",
+                "OBJ LOAD FILE=..\\Textures\\ShaneDay.utx PACKAGE=ShaneDay",
+                "MAP IMPORT FILE=\"ValleyFortress_Complete.t3d\"",
+                "MAP CHECK",
+                "MAP REBUILD",
+                "PATHS BUILD",
+                "FLUSH",
+            ],
+            tags="3d_printer,monolithic_t3d,watertight,self_healing,preflight,map_import",
+            author_reference="UAH Engineering Standard & Kirk LaSalle (2026)",
+        )
+
+        self.ingest_knowledge_entry(
+            category="classic_map_deconstructions",
+            title="🗺️ Canonical World Test Blueprints: The Valley, Moonbase & Desert",
+            summary="Standardized 3-world reference architecture suite (`ValleyFortress_Complete.t3d`, `MoonbaseCrater_Complete.t3d`, `DesertRuins_Complete.t3d`) with grounded CSG tolerances and verified UTX materials.",
+            engine_target="UE1 / UT99 / OldUnreal 469e",
+            step_by_step=[
+                "1. The Valley (Valley Fortress — `Builderbutton_valley_01.jpg`): Grounded East granite bluff (`+256` plateau) supporting multi-tower castle keep with conical roofs, continuous X-spanned arched lower stone bridge (`-640..+640`), flush grounded `WestCausewayShoulder` (`-992..-160`) feeding the `UpperDrawbridge` (`-192..+448`), dual waterfalls, and West mountain watchtowers.",
+                "2. Moonbase (Moonbase Crater — `Builderbutton_moonbase_01.jpg`): Deep-space `SpaceFX.nebula3` + `ShaneSky.STARS` + `SpaceFX.earth` skybox, 16-sided basalt crater basin and 12 rim peaks, hemispherical geodesic `CommandHubDome` with antenna mast, 4 grounded habitat arms, elevated East starfighter landing pad on 4 truss piers, and foreground grating catwalk with twin pipelines.",
+                "3. Desert (Desert Ruins — `Builderbutton_desert_01.jpg`): Isolated `ShaneDay.Daysky` + `SkyBox.Lnd_1` skybox, stepped East sandstone terraces with Grand Pharaonic Temple and twin staircases, foreground columned pavilion, arched North canyon aqueduct, 2-tier West colonnade galleries (`Ancient.Deco.COLUMN2A`), and twin circular `GenFluid.Water.Water1` oasis wells.",
+            ],
+            technical_trick="Always ground bridge abutments, tower skirts, and causeway shoulders at or below canyon floor elevation before placing upper walkways to eliminate floating geometry.",
+            tags="valley_fortress,moonbase_crater,desert_ruins,world_test_images,grounding,nomenclature",
+            author_reference="UAH World Synthesis Suite (2026)",
+        )
+
+        self.ingest_knowledge_entry(
+            category="lighting_atmospherics",
+            title="🌌 UT99 5-Environment Skybox Showcase & Sky-Informed Lighting",
+            summary="Builds isolated panoramic SkyZone chambers across 5 canonical environments (day, night, space, alien, hellfire) paired with a 1536x1536x128 observation platform whose PlayerStart lighting is chromatically and directionally driven by the skybox atmosphere.",
+            engine_target="UT99 GOTY / UE1 / OldUnreal 469e",
+            step_by_step=[
+                "1. Isolated Sky Chamber: Carve a sealed outer sky chamber at elevated Z (+4096 UU) containing a SkyZoneInfo0 actor, scrolling translucent pan layers (U/V pan speeds, Flags=4), and dual celestial sphere/beacon solids.",
+                "2. FakeBackdrop Vista: Texture the main observation room walls and zenith ceiling with FakeBackdrop (Flags=4194304) so UT99 renders the isolated SkyZone behind the 1536x1536x128 observation deck.",
+                "3. Chromatic Sky-Informed Lighting: Match ZoneInfo0 AmbientHue/Brightness/Saturation and the PrimaryCelestialKeyLight / SecondaryCelestialFillLight HSB channels directly to the skybox nebula, moon, sun, or magma palette.",
+                "4. PlayerStart Illumination Triad: Combine overhead PlayerStartSkyGlow zenith fill with 4 cardinal HorizonBounce_N/S/E/W rim lights so spawn vistas mirror the surrounding sky hemisphere.",
+            ],
+            technical_trick="Set Space preset ZoneInfo0 ZoneGravity=(Z=-300.0) for orbital low-G gameplay, and always verify skybox textures against binary UTX exports (e.g., GenEarth.Ground.Grass, LavaFX.Lava3).",
+            tags="skybox,skyzone,fakebackdrop,lighting,day,night,space,alien,hellfire,ut99",
+            author_reference="UAH Skybox Showcase Architect (2026)",
         )
 
         logger.info("Master Curriculum seeding complete (36+ Master Lessons, Procedural Technologies, Illusions & Deconstructions).")

@@ -238,7 +238,14 @@ class WizardBuilderDialog(tk.Toplevel):
             self.sec3.pack(fill=tk.X, pady=(0, 10))
         elif "UT99" in arch:
             self.combo_preset["values"] = [
-                "Verdant Mountain Valley Fortress (Ultra Detail)",
+                "🏔️ The Valley (Valley Fortress — Builderbutton_valley_01)",
+                "🌕 Moonbase (Moonbase Crater — Builderbutton_moonbase_01)",
+                "🏜️ Desert (Desert Ruins — Builderbutton_desert_01)",
+                "☀️ Skybox Showcase: Day (Radiant Alpine Day)",
+                "🌙 Skybox Showcase: Night (Midnight Crescent & Stars)",
+                "🌌 Skybox Showcase: Space (Deep Space Nebula & Low-G)",
+                "👽 Skybox Showcase: Alien (Exotic Bio-Nebula Horizon)",
+                "🔥 Skybox Showcase: Hellfire (Volcanic Inferno Horizon)",
                 "Classic Tournament Colosseum (Semi-Solid Fluted Columns)",
                 "Symmetrical Dual-Base CTF Outpost",
             ]
@@ -281,16 +288,34 @@ class WizardBuilderDialog(tk.Toplevel):
                             include_secret_crypt=self.var_crypt.get(),
                             detail_level="ultra",
                         )
-                    elif "UT99" in arch and "Verdant" in preset:
-                        # Keep the named Valley Fortress preset on its
-                        # dedicated world compiler.  Routing it through the
-                        # generic mind synthesizer loses the reference image's
-                        # authored mountain/fortress topology.
+                    elif "UT99" in arch and "Skybox Showcase" in preset:
                         from core.formula_engine import FormulaEngine
-                        cmds = FormulaEngine.generate_ut99_verdant_mountain_valley(
-                            system_dir=self.controller.system_dir,
-                            detail_level="ultra",
+                        skybox_preset_map = {
+                            "Night": "night",
+                            "Space": "space",
+                            "Alien": "alien",
+                            "Hellfire": "hellfire",
+                            "Day": "day",
+                        }
+                        selected_skybox = next(
+                            (k for label, k in skybox_preset_map.items() if label in preset),
+                            "day",
                         )
+                        cmds = FormulaEngine.generate_ut99_skybox_environment(
+                            preset=selected_skybox,
+                            system_dir=self.controller.system_dir,
+                        )
+                    elif "UT99" in arch and any(k in preset for k in ("Verdant", "Valley", "Moonbase", "Desert")):
+                        from core.formula_engine import FormulaEngine
+                        if "Moonbase" in preset:
+                            cmds = FormulaEngine.generate_ut99_moonbase_crater(system_dir=self.controller.system_dir)
+                        elif "Desert" in preset:
+                            cmds = FormulaEngine.generate_ut99_desert_ruins(system_dir=self.controller.system_dir)
+                        else:
+                            cmds = FormulaEngine.generate_ut99_valley_fortress(
+                                system_dir=self.controller.system_dir,
+                                detail_level="ultra",
+                            )
                     else:
                         from core.mind_synthesizer import MindSynthesizer
                         cmds = MindSynthesizer.synthesize_level_from_mind(
@@ -309,8 +334,8 @@ class WizardBuilderDialog(tk.Toplevel):
                         system_dir=self.controller.system_dir,
                     )
 
-                results = self.controller.execute_batch(cmds)
-                logger.info(f"Wizard completed execution of {len(cmds)} commands.")
+                report = self.controller.execute_batch_staged(cmds)
+                logger.info(f"Wizard completed 3D-Printer execution of {len(cmds)} commands (ok={report.get('ok')}).")
 
                 self.after(0, lambda: self.status_lbl.config(text=f"✅ Done! Built {len(cmds)} commands successfully."))
                 if self.on_build_complete:

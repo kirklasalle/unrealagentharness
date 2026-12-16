@@ -18,14 +18,74 @@ def get_ut99_goty_palette(
 
     return [
         {
-            "category": "🏆 UT99 ARENA BLUEPRINTS",
+            "category": "🌍 WORLD TEST IMAGE BUILDERS (3D PRINTER)",
             "items": [
                 {
-                    "title": "🏔️ Valley Fortress — Image Fidelity (75% UE1)",
-                    "desc": "One-click high-fidelity forest valley fortress: skybox, stepped cliffs, waterfall sheets, grounded keep, crenellations, dual bridges, authored foliage, lighting, and navigation.",
-                    "commands_factory": lambda: FormulaEngine.generate_ut99_verdant_mountain_valley(system_dir=system_dir, detail_level="ultra"),
-                    "prompt": "Construct the supplied Valley Fortress reference image in UT99 at the safe 75% UE1 detail budget: establish the skybox and world silhouette first, then stepped forest cliffs, waterfall and river, grounded multi-tower fortress, crenellated walls, dual bridges, lookout towers, authored foliage, rocks, torches, lighting, weapons, lore and Botpack pathing.",
+                    "title": "🏔️ The Valley (Valley Fortress)",
+                    "desc": "Builds the Valley Fortress test concept (Builderbutton_valley_01.jpg): grounded east citadel with conical spires, arched gatehouse, continuous drawbridge, arched lower stone bridge over river gorge, west peak watchtowers, waterfalls, and monolithic ValleyFortress_Complete.t3d.",
+                    "commands_factory": lambda: FormulaEngine.generate_ut99_valley_fortress(system_dir=system_dir, detail_level="ultra"),
+                    "prompt": "Duplicate the Valley Fortress concept image (The Valley) via the 3D-Printer monolithic T3D compiler with verified UT99 textures, grounded foundation bluffs, arched stone bridge, seamless timber drawbridge, conical spire roofs, waterfalls, and verified Botpack pathing.",
                 },
+                {
+                    "title": "🌕 Moonbase (Moonbase Crater)",
+                    "desc": "Builds the Moonbase Crater test concept (Builderbutton_moonbase_01.jpg): deep-space nebula + Earth skybox, 16-sided lunar crater rim, central domed Command Hub + lattice antenna, 4 radial habitat arms, left grating catwalks + twin pipelines, right elevated Starfighter pad, and monolithic MoonbaseCrater_Complete.t3d.",
+                    "commands_factory": lambda: FormulaEngine.generate_ut99_moonbase_crater(system_dir=system_dir),
+                    "prompt": "Duplicate the Moonbase Crater concept image (Moonbase) via the 3D-Printer monolithic T3D compiler with low-gravity ZoneInfo, hemispherical Command Dome, 4 radial habitat arms, foreground catwalk and pipelines, elevated right landing pad with CSG Starfighter, and deep-space nebula skybox.",
+                },
+                {
+                    "title": "🏜️ Desert (Desert Ruins)",
+                    "desc": "Builds the Desert Ruins test concept (Builderbutton_desert_01.jpg): sun-drenched sandstone canyon, 2 circular stone oasis wells with water & timber beams, grand east Pharaonic temple + twin staircases, foreground columned pavilion, 2-tier west colonnades, high aqueduct arch bridge, and monolithic DesertRuins_Complete.t3d.",
+                    "commands_factory": lambda: FormulaEngine.generate_ut99_desert_ruins(system_dir=system_dir),
+                    "prompt": "Duplicate the Desert Ruins concept image (Desert) via the 3D-Printer monolithic T3D compiler with sandstone canyon cliffs, two stone oasis wells, Pharaonic east temple, twin monumental staircases, foreground pavilion, two-tier west colonnade, and north arched aqueduct bridge.",
+                },
+            ],
+        },
+        {
+            "category": "🌌 SKYBOX ENVIRONMENT SHOWCASE GENERATOR (5 WORLDS)",
+            "items": [
+                {
+                    "title": item_title,
+                    "desc": item_desc,
+                    "commands_factory": (lambda p=preset_key: FormulaEngine.generate_ut99_skybox_environment(preset=p, system_dir=system_dir)),
+                    "prompt": item_prompt,
+                }
+                for preset_key, item_title, item_desc, item_prompt in (
+                    (
+                        "day",
+                        "☀️ Skybox 1: Radiant Alpine Day",
+                        "Daylight panoramic skybox with scrolling sunlit clouds, solar flare beacon, horizon light bounce, and a 1536x1536x128 observation platform whose PlayerStart lighting is informed by high-noon sun color and warm golden sky fill.",
+                        "Build the Radiant Alpine Day skybox showcase environment with a large observation platform and sky-informed PlayerStart lighting.",
+                    ),
+                    (
+                        "night",
+                        "🌙 Skybox 2: Midnight Crescent Moon & Stars",
+                        "Midnight deep-starfield skybox with drifting indigo clouds, glowing crescent moon sphere, and a 1536x1536x128 stone observation platform bathed in cool silver lunar key light and indigo horizon rim lighting.",
+                        "Build the Midnight Crescent Moon skybox showcase environment with silver lunar key light and midnight sky ambient around PlayerStart.",
+                    ),
+                    (
+                        "space",
+                        "🌌 Skybox 3: Deep Space Nebula & Orbiting Planet",
+                        "Orbital deep-space skybox featuring twin celestial bodies (planet & moon sphere), deep cosmic nebula planes, low-gravity ZoneInfo (-300), and cool cyan starlight illuminating the metallic observation deck and PlayerStart.",
+                        "Build the Deep Space Nebula skybox showcase environment with orbiting planet vistas, low gravity, and cool cyan starlight around PlayerStart.",
+                    ),
+                    (
+                        "alien",
+                        "👽 Skybox 4: Alien Bio-Nebula Horizon",
+                        "Otherworldly violet-cyan nebula skybox with dual exotic moons, drifting xenomorphic cloud layers, and magenta-emerald bioluminescent lighting saturating the observation platform and PlayerStart.",
+                        "Build the Alien Bio-Nebula skybox showcase environment with exotic dual moons and violet-cyan atmospheric lighting around PlayerStart.",
+                    ),
+                    (
+                        "hellfire",
+                        "🔥 Skybox 5: Volcanic Hellfire Inferno",
+                        "Crimson-amber volcanic skybox with drifting ember cloud layers, burning magma sun core, and intense scarlet-orange horizon bounce lighting the obsidian observation platform and PlayerStart.",
+                        "Build the Volcanic Hellfire skybox showcase environment with ember clouds, crimson magma core, and fiery sky-informed lighting around PlayerStart.",
+                    ),
+                )
+            ],
+        },
+        {
+            "category": "🏆 UT99 ARENA BLUEPRINTS",
+            "items": [
                 {
                     "title": "🏰 Interconnected Multi-Chamber Compound",
                     "desc": "Carves a 3-chamber facility (Central Hub, East Wing, West Wing) connected via sealed corridors with full weapon armories and pathing.",

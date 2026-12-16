@@ -3,9 +3,8 @@
 > **Platform Address:** `project/unrealagentharness@.nexus`  
 > **Author & Lead Architect:** Kirk LaSalle  
 > **Repository:** [`kirklasalle/unrealagentharness`](https://github.com/kirklasalle/unrealagentharness)  
-> **Synchronized Date:** October 25, 2026  
-> **Audit Status:** Certified World-Class (Health Score: **98.8 / 100**)  
-> **Automated Test Suite:** **129 / 129 Tests Passing (100%)**
+> **Version:** v3.3.0 Architecture & R&D Specification  
+> **Historical Snapshot (`v3.3.0`):** Self-scored internal scorecard below is preserved for historical context only (no longer used as an active README badge). Active `v3.4.0` verification runs 177 automated tests (`test_harness.py` + `tests/test_*.py`). TypeSafe AI Jev integration remains **Planned / R&D**.
 
 ---
 
@@ -106,14 +105,14 @@ Inspired by cognitive science architectures (Brain Simulator, Cyc, ACT-R) and mo
 
 ### 4. Advanced UnrealEd Techniques & Methods
 * **BSP Tree Optimization & Semi-Solid Rule**: Solid brushes cut the world and inflate BSP node trees; all interior decorative elements (pillars, arches, stairs, merlons) must use **Semi-Solid Brushes (`PF_Semisolid = 32`)** to guarantee **ZERO BSP cuts**, preventing 65k node GPFs.
-* **Poly Flags Bitmask Catalog**: Complete bitmask reference including `PF_FakeBackdrop` (4194304), `PF_Unlit` (4194432), `PF_Portal` (67108864), and `PF_TwoSided` (256).
-* **Zone Portals & Room Occlusion**: 2D portal sheets (`Flags = 67108872`) sealing doorway apertures with `ZoneInfo` actors for audio echo, fluid friction, and BSP visibility occlusion.
+* **Poly Flags Bitmask Catalog**: Verified UE1 (`UnObjBas.h`) bitmask reference: `PF_FakeBackdrop` (128), `PF_TwoSided` (256), `PF_Unlit` (4194304), `PF_FakeBackdrop | PF_Unlit` (4194432), and `PF_Portal` (67108864).
+* **Zone Portals & Room Occlusion**: 2D portal sheets (`PF_Portal | PF_NotSolid | PF_Invisible = 67108873`) sealing doorway apertures with `ZoneInfo` actors for audio echo, fluid friction, and BSP visibility occlusion.
 * **WarpZones & Isolated SkyBoxes**: Seamless non-Euclidean portals with continuous raytraced perspective, and 1:16 scale skybox chambers projecting distant planetary horizons onto `PF_FakeBackdrop` ceilings.
 * **In-Editor Vector Tools**: 2D Shape Editor (360° revolving, extruding), Brush 2D Planar Clipping, and Intersect/De-intersect Boolean carving.
 
 ---
 
-## 🤖 Definitive Architectural Evaluation: Would a Small JEV Model Work Here?
+## 🤖 Architectural Evaluation (Planned / R&D): Would a Small JEV Model Work Here?
 
 ### 1. What is the Jev Model?
 **Jev** is a groundbreaking machine learning model developed by **TypeSafe AI** (founded by Diogo Almeida, ex-OpenAI RLHF / InstructGPT / ChatGPT, Erik Gafni, and Sasha Sheng), released in **September 2026**.

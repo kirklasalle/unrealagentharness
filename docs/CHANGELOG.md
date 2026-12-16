@@ -2,6 +2,50 @@
 
 All notable changes, architectural enhancements, and procedural world-building procedures are documented in this file.
 
+## [v3.4.0] — `unrealed99-mcp`, 3D-Printer Watertight T3D Pipeline, Phases 3–5 & Security Hardening (2026-12-16)
+
+- **3D-Printer Monolithic T3D Pipeline & Watertight Validator (`core/t3d_validator.py`, `core/ue1_constants.py`):**
+  - Centralized canonical UE1 `EPolyFlags` (`PF_FakeBackdrop = 128`, `PF_Portal = 67108864`, `SKY_BACKDROP_FLAGS = 4194432`, `ZONE_PORTAL_FLAGS = 67108873`, `WATER_PORTAL_FLAGS = 67108876`, `GODRAY_SHEET_FLAGS = 12`) in `core/ue1_constants.py`.
+  - Upgraded 1-button UT99 world builders (`Valley Fortress`, `Desert Ruins`, `Moonbase Crater`) with watertight Newell normal validation, coplanarity/convexity verification, directed half-edge manifold closure (`_check_brush_manifold`), automatic texture/vertex self-healing (`repair_t3d_file`), and live 4-viewport verification captures.
+- **Dedicated `unrealed99-mcp` MCP Server (`server/mcp_unrealed.py`, `launch_mcp_unrealed99.bat`):**
+  - Implemented MCP `2025-11-25` / `2024-11-05` JSON-RPC 2.0 over both stdio and authenticated Streamable HTTP (`POST /mcp`).
+  - Exposes 7 fused tools (`ue_status`, `ue_inspect`, `ue_build`, `ue_exec`, `ue_tx`, `ue_capture`, `ue_playtest`), 4 zero-token Resources (`uah://presets/catalog`, `uah://textures/ut99`, `uah://covenant/laws`, `uah://academy/lessons`), and 3 Prompts (`build_verified_arena`, `audit_t3d_map`, `synthesize_semisolid_prop`).
+  - Added early `UAH_MCP_STDIO=1` logging isolation, symlink-safe `--root` path sandboxing (`PathSandbox`), strict `--read-only` enforcement, multiline destructive-command guarding, and append-only JSONL audit logging.
+- **Layer A Level Critic, Offline Quad Renderer, Pluggable Drivers & OldUnreal 469e Native Bridge:**
+  - Added `T3DSceneGraph`, delta-first `SceneDeltaTracker`, `LayerALevelCritic` (17x39 UT99 Scout capsule fit, floor grounding, skybox pairing, 700 UU `PathNode` gaps, pairwise contacts, spatial assertions), and relational layout helpers (`place_on_floor`, `align_to_wall`, `connect_portal`) in `core/t3d_inspector.py`.
+  - Added zero-GPU 4-view Pillow PNG renderer (`core/t3d_renderer.py`), iterative lighting/contrast `VisualArtDirector` (`core/art_director.py`), spatial HOM void-border tearing checks (`core/vision_inspector.py`), and `ValleyBlockoutGate` / `SkyboxAcceptanceGate` / `RuntimeQACertifier` (`core/runtime_qa.py`).
+  - Added `BaseEngineDriver` hierarchy (`UE1Win32Driver`, `UE2Win32Driver`, `UE5MCPDriver` with 3xx redirect blocking, `UE1NativeBridgeDriver`) and optional 32-bit C++ `UahEditorBridge.dll` (`BCryptGenRandom` bearer handshake, user-only SDDL pipe DACL, `MainThreadDispatcher`) + `UahAuditCommandlet.uc`.
+  - Added MIT-safe `ScultaSidecar` (`allow_npx_fallback=False` default, 5 curated recipes) and UT99 `_d.3d`/`_a.3d` + `.uc` Vertex Mesh compiler (`core/ut99_mesh_compiler.py`).
+- **Phases 3–5 (Swarm, Headless CI + Bot QA, Cross-Engine Transpiler):**
+  - Added `LevelDesignSwarm` (`core/swarm_orchestrator.py`), headless CLI (`tools/uah_build.py`, `uah-build.bat`), `BotSimulationQA` log analyzer & heatmap PNG renderer (`core/bot_qa_simulator.py`), and `UniversalLevelTranspiler` (`core/level_transpiler.py`) with corrected inverted UE1 `LightSaturation` and inward `CSG_Subtract` `.obj` export.
+- **Security, Persistence & Reliability Remediations:**
+  - Removed hardcoded secrets from `config/llm_profiles.json`; added environment-variable resolution and gitignored `config/llm_profiles.local.json`; moved Gemini auth from query string to `x-goog-api-key` headers; locked FastAPI CORS to loopback and enforced CSPRNG Bearer authentication (`app.state.api_token`) on HTTP, `/mcp`, and `/ws/logs`.
+  - Removed `shell=True` in `EngineController.launch_editor()`; added SHA-256 + Zip-Slip verification in `UpdateEngine.apply_update()`; enabled SQLite WAL + schema-versioned batch seeding in `MemoryEngine`; normalized nested `config/engines/*.toml` overlays without dirtying `engine_profiles.json`.
+  - Expanded automated verification to **177 passing tests** (`140` in `test_harness.py` + `37` across `tests/test_*.py`).
+
+## [v3.3.0] — Universal Knowledge System (UKS) Cognitive Graph Memory, 4-Pillar Expertise & Jev Model Integration (2026-10-25)
+
+- **Universal Knowledge System (UKS) Cognitive Graph Memory**:
+  - Transformed flat SQLite memory into a full cognitive graph memory engine with concept nodes ("Thoughts") and typed semantic links ("Links").
+  - Implemented `uks_register_concept`, `uks_link_concepts`, `uks_get_concept`, `uks_traverse_graph` (breadth-first traversal), and `uks_query_neighborhood`.
+  - Added recursive property & constraint inheritance climbing the `subclass_of` taxonomy tree via `uks_infer_properties`.
+  - Added `uks_validate_constraints` checking procedural level actions against the 75% budget law, polygon coplanarity, pathnode clearances (+30 UU), and skybox FakeBackdrop flags.
+  - Added W3C-compliant JSON-LD semantic knowledge graph export via `uks_export_jsonld`.
+  - Seeded comprehensive foundational ontologies with 34 master concepts and 18 ontological relations across Architecture, 3D/Animation, Textures, and UnrealEd.
+- **World-Class 4-Pillar Expertise Skills**:
+  - Created 4 specialized in-editor skills in `.agents/skills/`:
+    1. [`architectural-engineering-synthesis`](file:///d:/Projects/unrealagentharness/.agents/skills/architectural-engineering-synthesis/SKILL.md): Classical orders (Doric 1:8, Ionic 1:9, Corinthian 1:10), Gothic pointed arch & ribbed vault mechanics, medieval fortress defense-in-depth, bedrock grounding, and chokepoint triads.
+    2. [`unreal-3d-and-animation`](file:///d:/Projects/unrealagentharness/.agents/skills/unreal-3d-and-animation/SKILL.md): Watertight CSG math ($Ax+By+Cz+D=0$), outward normal cross product, clockwise winding, skeletal mesh hierarchies vs. vertex animation morphing, Scout collision cylinders (42x80 UU), Karma physics, and Matinee cinematics.
+    3. [`texture-development-and-materials`](file:///d:/Projects/unrealagentharness/.agents/skills/texture-development-and-materials/SKILL.md): PBR energy conservation, stock UTX package streaming (`OBJ LOAD`), procedural animated noise shaders (`FireTexture`, `WaterTexture`), 1 texel/UU golden density, and S3TC/DXT compression.
+    4. [`advanced-unrealed-techniques`](file:///d:/Projects/unrealagentharness/.agents/skills/advanced-unrealed-techniques/SKILL.md): Semi-solid brush rules (zero BSP cuts), poly flags bitmask catalog, zone portals, WarpZones, 1:16 scale skybox parallax, 2D shape editor, and brush clipping.
+- **Definitive Architectural Evaluation of the TypeSafe AI Jev Model**:
+  - Authored comprehensive architectural analysis of the September 2026 Jev model (TypeSafe AI) in [`docs/09_WORLD_CLASS_DOCUMENTATION_AND_CODE_AUDIT_UKS_SPECIFICATION.md`](file:///d:/Projects/unrealagentharness/docs/09_WORLD_CLASS_DOCUMENTATION_AND_CODE_AUDIT_UKS_SPECIFICATION.md).
+  - Established that a small Jev model excels as a fast (70–150ms) calibrated System 1 decision and guardrail layer (evaluating budget overflow probability, coplanarity checks, package selection, and Kirk LaSalle 10 Laws compliance), combined with System 2 generative LLMs and System 0 symbolic UKS graph memory in a Neuro-Symbolic Triad.
+- **Test Suite & Reliability**:
+  - 129 of 129 automated unit and integration tests passing with 100% success rate (`Ran 129 tests in 25.5s, OK`).
+  - Added full test suite `TestUKSUniversalKnowledgeSystem` validating all UKS operations.
+  - Made PIL import in test harness resilient to bare environment execution.
+
 ## [v3.2.0] — SOTA UnrealEd 2-Stage CSG Synthesis, Texture Verification, Cockpit Modernization & Legacy Web Dashboard Integration (2026-09-01)
 
 - **UnrealEd 3 / UT2004 CSG Synthesis Overhaul**:
@@ -25,6 +69,16 @@ All notable changes, architectural enhancements, and procedural world-building p
   - Windows-safe logging rollover with `SafeRotatingFileHandler` in `logger.py` preventing `WinError 32` lock collisions.
   - Seeded `UnLevel.h Line 507 Actors(1) Builder Brush Invariant` in Graph Memory.
   - Full test suite passing with 100% success rate (123 of 123 tests).
+
+- **Comprehensive 13-Subsystem Forensic Audit**: Certified 97.7/100 SOTA Master grade ([`08_DEEP_HARDCORE_CRITICAL_ARCHITECTURE_AND_ENGINEERING_AUDIT.md`](docs/08_DEEP_HARDCORE_CRITICAL_ARCHITECTURE_AND_ENGINEERING_AUDIT.md)).
+- **LLM Cognitive Engine Hardening**: Removed dead code in `_chat_anthropic`, eliminated redundant duplicated definitions of `_normalize_artifacts` and `test_provider_connection` in `core/llm_engine.py`.
+- **FastAPI Server & IPC Syntax Correction**: Fixed `spawn_actor` endpoint in `server/api_server.py` to move builder brush prior to spawning; corrected CORS wildcard credentials configuration.
+- **Bot AI Pathing Optimization**: Upgraded `fill_path_gaps` in `core/pathing_engine.py` with localized neighborhood bounding ($D \le 2.5 \cdot \text{ReachMax}$) and proximity deduplication to eliminate cross-map path pollution.
+- **Cockpit UI Thread-Safety**: Hardened Tkinter GUI event loop in `ui/tk_harness_cockpit.py` with thread-safe `_set_status` and main-thread synchronized `_append_chat` via `self.after(0, ...)`.
+- **UT2004 Valley Fortress — Image Fidelity 75%**: Added premier 1-click procedural Valley Fortress generator `generate_ut2004_verdant_mountain_valley` and palette button in `ui/palette_ut2004.py` with native UT2004 weapons, powerups, jump pads, and `PATHS DEFINE` navigation.
+- **100% Test Suite Verification**: All 123 automated unit and integration tests passing with zero failures.
+
+## [v3.2.0-foundation] — Valley Fortress Vision, Reliability & Cockpit Elevation (2026-08-30)
 
 - Gate A approved by Kirk LaSalle. Added annotation-aware reference analysis, normalized scene-graph output, durable graph memory, explicit sky-opening geometry, hollow fortress towers, safer grounded player starts, and an editor log quality gate.
 - Added local chat artifact staging for documents, images, and captured viewports, fast engine inventory/per-profile verification, provider-profile fallback normalization, and an additive primary authoring rail above the palette.
@@ -80,6 +134,90 @@ All notable changes, architectural enhancements, and procedural world-building p
 - Certified **96.25 / 100 World-Class Health Score** in `docs/07_COMPREHENSIVE_SOFTWARE_APPLICATION_AUDIT.md`.
 - **106 / 106 unit tests passing (100%)** in ~5.3 seconds.
 - Fully integrated with official GitHub repository: `https://github.com/kirklasalle/unrealagentharness`.
+
+## [v2.19.0] - 2026-08-25: Unreal Academy of Master Design — Autonomous Research & Training Engine, 3D Optical Illusions & FX Secrets, and Classic Map Deconstructions
+
+### 🎓 Unreal Academy & Research Engine (`core/learning_engine.py`)
+
+- **Multi-Pillar Knowledge Ingestion Algorithm**: Systematically ingests, categorizes, and indexes master level design wisdom across:
+  - 📚 **Master Tutorials & CSG Math**: Fundamental geometry compilation, BSP solid tree hierarchies, and UnrealScript AI controller integration.
+  - 💡 **Tips, Tricks & Suggestions**: Z-fighting avoidance, lightmap optimizations, Sheet glass, Zone portals, and 650 UU pathing laws.
+  - 🕵️ **Little-Known Facts & Engine Quirks**: UT2004 LevelInfo AIController crash mechanics, Fake Backdrop clipping boundaries, and BSP cut order.
+  - 🎭 **3D Optical Illusions & FX Secrets**: Forced-perspective planetary skyboxes (1:16 scale), WarpZone infinite mirror portals, and volumetric god-ray sheets.
+  - 🏆 **Classic Map Deconstructions**: Complete tactical architectural breakdowns of *Facing Worlds (CTF-Face)*, *Deck 16 ][ (DM-Deck16][)*, *Temple of Chizra*, and *ONS-Torlan*.
+- **Lifelong SQLite Academy Indexing**: Pre-seeded with over 30+ foundational lessons and tricks from legendary Unreal mappers.
+- **Autonomous Training & Study**: Allows the agent to study, parameterize, and record new tricks and reviews into lifelong memory on the fly.
+
+### 🪟 Interactive Academy & Research Lab UI (`ui/academy_dialog.py`)
+
+- Interactive curriculum explorer launched via the emerald **`🎓 ACADEMY`** button in the Cockpit header.
+- Category filtering, live search bar, recipe inspector, and **1-Click Trick Command Injection into active UnrealEd**.
+- Ingestion modal allowing mappers and agents to record custom tricks and research findings into the lifelong database.
+
+### 📚 Master Documentation Compendium
+
+- Created `docs/UNREAL_ACADEMY_AND_ILLUSION_TRICKS_COMPENDIUM.md`: Exhaustive 3D optical illusion, FX trick, and classic map deconstruction compendium.
+
+### 🧪 Test Suite Expansion (106 Tests Passing)
+
+- Added `TestLearningEngine` verifying curriculum seeding, custom trick ingestion, and category queries (106 unit tests passing in ~5.8s).
+
+## [v2.18.0] - 2026-08-25: "Connecting the Human Mind to the Visual Interactive" — SOTA Mind-to-World Synthesizer, Skill Genesis, and Dual-Mode Unreal Architect Wizard
+
+### 🧠 SOTA Mind-to-World Neuro-Symbolic Synthesizer (`core/mind_synthesizer.py`)
+
+- **Intent Deconstruction Engine**: Translates free-form human conceptual ideas into concrete CSG geometry, atmospheric lighting, and combat topology within strict **75% engine budget limits**.
+- **Watertight CSG Geometry Compiler**: Automatic carving with semi-solid fluted columns, central combat daises, perimeter trim moldings, and zero BSP errors.
+- **Atmospheric Lighting & Color Harmonizer**: Calculates 8-bit HSV complementary key/accent radiosity and animated torchlight/breathing waveforms (`LT_Flicker`, `LT_SubtlePulse`).
+- **Autonomous Multi-Chamber Compound Synthesizer**: Recursively carves 3-to-5 interconnected chambers (Central Hub, East/West Wings) connected by sealed corridor bulkheads with complete weapon armories and pathing lattices.
+
+### 🔮 Lifelong Skill Genesis & Wisdom System (`core/skill_genesis.py`)
+
+- **Autonomous Skill Extraction**: Automatically parameterizes novel level archetypes, summarizes procedural techniques, and commits them as persistent `.uah_skill` records into the SQLite `MemoryEngine`.
+- Continuous learning loop that enriches the knowledgebase with every map built.
+
+### 🧙 Dual-Mode Unreal Architect Wizard Builder (`core/wizard_builder.py` & `ui/wizard_builder_dialog.py`)
+
+- **Mode A (Clean Slate)**: Synthesizes complete standalone worlds with deep 1998 *Unreal* single-player RPG lore, `TranslatorEvent` message logs, `Nali` monks, `Skaarj` AI enemies, and secret subterranean crypts.
+- **Mode B (In-Situ Non-Destructive Extension)**: Injects connected rooms, crypts, sniper overlooks, and corridors directly into whatever active map is currently open in UnrealEd without resetting geometry.
+- Interactive multi-step Wizard UI dialog accessible via the **`🧙 WIZARD`** cockpit button.
+
+### 📚 Master Architectural Documentation
+
+- Created `docs/UAH_MIND_TO_WORLD_SOTA_SPECIFICATION.md`: The definitive standard for neuro-symbolic level design, combat flow psychology, and 75% engine limit laws.
+- Created `docs/UNREAL_ARCHITECT_WIZARD_GUIDE.md`: Comprehensive reference for Unreal 1 RPG systems, TranslatorEvent message graphs, and CSG injection mathematics.
+
+### 🧪 Test Suite Expansion (103 Tests Passing)
+
+- Added `TestMindSynthesizer`, `TestSkillGenesis`, and `TestUnrealWizardBuilder` in `test_harness.py`, executing **103 unit tests with 100% pass rate** in ~6.3s.
+
+## [v2.17.0] - 2026-08-25: Public Release Elevation — MIT Licensing, GitHub Actions CI, Persistent SQLite Memory & Wisdom Engine, and Native Multi-Provider Tool Calling
+
+### 📜 Open-Source Readiness & Licensing
+
+- Added official **MIT License** (`LICENSE`) in repository root under **Kirk LaSalle (2026)**.
+- Renamed all 9 Markdown documentation files in `docs/` to include `.md` extensions for flawless rendering on GitHub web.
+- Configured automated GitHub Actions Continuous Integration (`.github/workflows/ci.yml`) running test suites on Windows across Python 3.10, 3.11, and 3.12.
+- Added `ide/README.md` documenting UnrealScript IDE tools and community resources.
+- Updated `.gitignore` to protect runtime SQLite databases and logging outputs.
+
+### 🧠 Persistent SQLite Memory & Wisdom Engine (`core/memory_engine.py`)
+
+- Engineered zero-dependency SQLite-backed **`MemoryEngine`** featuring:
+  - **Architectural Wisdom Store**: Records procedural lessons, coplanar polygon constraints, HSV lighting formulas, and crash mitigations.
+  - **Build Telemetry Recorder**: Logs map build history, engine targets, command counts, and reachability scores.
+  - **Dynamic Knowledge Base Indexing (RAG)**: Full-text indexing and semantic search over the entire `docs/` compendium for intelligent runtime prompt augmentation.
+  - Context-safe connection management with automatic cleanup.
+
+### ⚡ Native Multi-Provider Tool Calling
+
+- Implemented `_tools_to_gemini_schema()` for native Google Gemini `functionDeclarations` tool execution in `_chat_gemini()`.
+- Implemented `_tools_to_anthropic_schema()` for native Anthropic Claude `input_schema` / `tool_use` execution in `_chat_anthropic()`.
+- Integrated dynamic `MemoryEngine` context augmentation directly into system prompts across all LLM providers.
+
+### 🧪 Comprehensive Verification Suite Expansion
+
+- Added `TestMemoryEngine` and `TestLLMNativeToolFormatters` to `test_harness.py`, bringing the automated test suite to **97 passing tests** with 100% success rate.
 
 ## [v2.16.2] - 2026-08-24: UT2004 FPathBuilder AIController Crash Resolution, LevelInfo Root Actor Integration, Async PostMessage Command Dispatch, and Complete Nav Lattice Densification
 
@@ -439,3 +577,121 @@ All notable changes, architectural enhancements, and procedural world-building p
 - **Comprehensive Documentation**:
   - Published `docs/GAME_MODS_AND_TOTAL_CONVERSIONS_GUIDE.md` covering mod creation, total conversion architecture, and API hooks.
 - **Unit Tests**: 48/48 tests passing in 0.228s.
+
+### 🏰 Fixed & Enhanced: Valley Fortress Navigation & Circulation
+
+- **Continuous Castle Entrance Corridor**: Added `CastleCorridor.t3d` ($768 \times 384 \times 384$) connecting the interior Great Hall ($X=768 \rightarrow 1280$) seamlessly through the gatehouse portal all the way to the upper drawbridge ($X=-64 \rightarrow 192$).
+- **Castle Tower Stairwells**: Subtracted twin access stairwells (`TowerStairwell.t3d`) inside the fortress keep, providing continuous walking access from the Great Hall ($Z=0$) up to the battlements ($Z=+512$) and parapets ($Z=+1024$).
+- **West Mountain Ridge Descent Ramps**: Integrated stepped mountain trail ramps (`MountainRidgeRamp.t3d`, $512 \times 512 \times 512$) connecting the elevated West cliff plateau ($Z=0$) down to the valley floor ($Z=-1024$) and lower stone bridge.
+- **Unobstructed AI Reachability**: All 6 PlayerStarts now have unobstructed paths connecting the canyon riverbed, castle interior, and mountain lookouts.
+
+### 🌐 Major Expansion: UTron Profile & Asset Palette
+
+- **Deep 123-Screenshot Reference Study & Master Guide**:
+  - Authored `docs/UTRON_ARCHITECTURE_AND_LEVEL_DESIGN_GUIDE.md` cataloging visual benchmarks, grid mechanics, and texture standards from `D:\Projects\GameDevelopment\UTron\UTron_Project_images`.
+- **4 Premier UTron World & Grid Blueprints**:
+  - ⚡ **Master Control Program (MCP) Core**: Monumental digital sanctum with central rotating MCP cylinder, 4 quadrant platforms, Central Scrutiniser, WireNodes, and full armory.
+  - 🏍️ **Light Cycle 90° Grid Arena**: $4096 \times 4096$ neon arena with starting grids, cycle morphs, boundary barriers, and cycle spawns.
+  - 💥 **Tank Maze & Combat Grid**: $4096 \times 4096$ tactical maze with digital silos, TankGuns, TankMesh spawns, and Recognizer sentries.
+  - 🛸 **Sark's Flagship Carrier Hangar**: $4608 \times 4608$ colossal docking bay with overhead gantry pylons, Drivable Recognizers, command bridge, and deadly disc armory.
+- **Full UTron Asset Palette Integration**:
+  - **Weapons**: Deadly Identity Disc, Standard Identity Disc, Guard Staff, Jai-Lai Launcher, MPLP Laser, EMP Grenade, Tank Gun, Disc Ammo.
+  - **Vehicles**: Light Cycle Blue/Red/Yellow, Power Cycle, Recognizer Patrol, Drivable Recognizer, Tank Mesh, Bonus Saucer, Flightator.
+  - **Characters & Bots**: Tron, Commander Sark, Kevin Flynn, System Guard, Bit, Gridbug.
+  - **Interactive Entities**: Life Tile, Energy Orb, Data Diffuser, Overclocker, Randomiser, WireNode, OmniBlock, Central Scrutiniser.
+- **Unit Test Suite**: 45/45 tests passing in 0.289s.
+- **Celestial Skybox Engine with Parallax `SkyZoneInfo`**:
+  - Implemented isolated skybox chamber (`ValleySkybox.t3d`) at $X=-8192, Y=-8192, Z=+4096$ textured with `ShaneSky.pansky1` and unlit flags (`Flags=4194304`).
+  - Added `Engine.SkyZoneInfo` actor at $(-8192, -8192, 4096)$ emitting real-time alpine skybox perspective.
+  - Enhanced `_generate_brush_polylist_t3d` and `_write_brush_file` with `ceil_flags=4194432` (`PF_FakeBackdrop | PF_Unlit`) for seamless sky projection across the canyon ceiling.
+- **Grounded Multi-Tower Castle Citadel (Grounded at Z=-1024)**:
+  - Additive bedrock stone foundation bluff (`CastleBluffBase.t3d`, `1792x1792x1024`) extending all the way from the canyon floor ($Z=-1024$) to ground level ($Z=0$).
+  - Castle keep bastion (`CastleKeepBastion.t3d`) rising from $Z=0$ to $+512$.
+  - Subtracted Castle Great Hall & Armory interior (`CastleGreatHall.t3d`).
+  - Fortified arched gatehouse portal with portcullis (`CastleGatePortal.t3d`).
+  - 4 flanking octagonal battle towers (`CastleBattleTower.t3d`, `sides=8`, NW/SW/NE/SE) rising from $Z=0$ to $+1024$ and high royal citadel spire (`CitadelSpire.t3d`) rising to $+1408$.
+- **West Mountain Ridge Plateau & 2 Lookout Towers**:
+  - Solid mountain ridge shelf (`WestMountainRidge.t3d`, `896x3584x1024`) extending from canyon floor to $Z=0$.
+  - 2 octagonal peak lookout watchtowers (`MountainLookout.t3d`, `sides=8`) rising to $+768$ with Sniper Rifles.
+- **Dual Bridges Over the Gorge**:
+  - Lower masonry stone arch bridge (`LowerStoneBridge.t3d`) with approach ramps spanning the river chasm at $Z=-768$.
+  - Upper timber drawbridge (`UpperDrawbridge.t3d`, `512x384x48`) connecting cliff trail to the castle gatehouse.
+- **Mountain Cliffs, River Gorge & Waterfalls**:
+  - Deep central river gorge (`RiverGorge.t3d`, `1024x4608x256`) with riverbed pebbles and crystal blue water.
+  - West mountain waterfall cascade recess (`WaterfallChamber.t3d`, `384x768x1280`) with animated water textures and shimmer lighting (`LE_WateryShimmer`).
+- **Living World Foliage, Rocks & Torches**:
+  - 16+ 3D pine trees (`Tree1`, `Tree2`, `Tree3`, `Tree6`), mountain shrubs (`Plant1`-`Plant7`), granite boulders (`BigRock`, `Boulder`, `SmallRock`), and medieval wall torches (`TorchFlame`).
+- **Botpack AI Reachability**:
+  - 32-node reachability network covering the canyon floor, river gorge, stone bridge, drawbridge, castle interior, and sniper lookouts.
+
+---
+
+## [v2.6.0] - 2026-08-23: Deep Unreal Research, Market Landscape & Level Design Knowledge Base
+
+### 📚 Added: Comprehensive Knowledge Base & Technical Guides
+
+- **`docs/WORLD_CLASS_UNREAL_LEVEL_DESIGN_GUIDE.md`**:
+  - **UE1 / UT99 / OldUnreal 469e**: Power-of-two grid snapping, solid vs. semisolid brush optimization, non-planar polygon prevention, airtight zone portal sealing, water/low-g zone physics, key/ambient radiosity ratios, dynamic lighting effects (`LE_TorchWaver`, `LE_WateryShimmer`), texture scaling/panning (`SCALE 2.0`), surface flags (`Unlit`, `Two-Sided`, `Masked`, `FakeBackdrop`), and Botpack AI navigation lattices with +50 UU clearance.
+  - **UE2.5 / UT2004**: Static mesh architecture, `AntiPortalActor` bounding box occlusion, `CullDistance` optimization, multi-layer shaders (`Engine.Shader`), `FluidSurfaceInfo` interactive water, Onslaught `PowerCore`/`PowerNode` routing, and vehicle navigation networks.
+  - **UE5.x**: Nanite virtualized geometry rules, Lumen global illumination software/hardware raytracing, World Partition spatial streaming, Procedural Content Generation (PCG) biome graphs, and Python Remote Execution (Port 30010).
+
+### 📊 Added: Market Landscape & Competitive Analysis
+
+- **`docs/MARKET_LANDSCAPE_AND_COMPETITIVE_ANALYSIS.md`**:
+  - Comparative benchmark of **Unreal Agent Harness** vs. **Promethean AI**, **Ultimate Engine Copilot**, **Autonomix**, and **UnrealGPT**.
+  - Highlights Unreal Agent Harness's unique industry positioning as the world's **first and only multi-generational (UE1 to UE5)** autonomous level architect providing full-stack CSG synthesis, lighting compilation, and bot reachability graphs with zero UI overhead.
+
+---
+
+## [v2.5.0] - 2026-08-23: Premier Outdoor World Architect & Dynamic Texture Loading
+
+### 🌲 Added: 3 Premier Outdoor World Blueprints
+
+- **🏔️ Verdant Mountain Valley (`generate_ut99_verdant_mountain_valley`)**:
+  - **Scale**: 4096 x 4096 x 1536 mountain canyon valley.
+  - **CSG Architecture**: Subtractive valley terrain with carved river gorge (`Pebbles`), additive stone fort fortress (`CasWAL` / `oldflor`), subtracted fort interior sanctum and arched entryway (`Casdoor2`), additive stone bridge with dual access ramps (`steps`), and an elevated octagonal watchtower (`npillar` / `ntrim2`).
+  - **World Foliage & Props**: Authentic 3D pine trees (`UnrealShare.Tree1`, `Tree2`, `Tree3`, `Tree6`), mountain shrubs and ferns (`Plant1`, `Plant2`, `Plant3`), granite boulders (`UnrealI.BigRock`, `UnrealShare.Boulder`), and fortress wall torches (`TorchFlame`).
+  - **Armory & Items**: Shock Rifle, Flak Cannon, Minigun, Eightball Rocket Launcher, Sniper Rifle in watchtower, Redeemer on center bridge, Body Armor in fort, Shield Belt on watchtower perch, Keg of Health under bridge, MedBoxes, and riverside Health Vials.
+  - **Atmosphere & Pathing**: Warm sunlight key (`Hue=38`, `Sat=110`) + sky ambient fill (`Hue=155`, `Sat=160`) with a 20-node Botpack AI reachability network.
+
+- **🏜️ Arid Desert Canyon & Excavation Ruins (`generate_ut99_desert_canyon_ruins`)**:
+  - **Scale**: 4608 x 4608 x 1792 sun-drenched desert canyon.
+  - **CSG Architecture**: Subtractive sandstone canyon (`path` / `Basicrok2`), sand plateau with long stone ramp (`FLOOR2B` / `BRIXG`), ancient sandstone temple with interior sanctum (`HIWALL1B` / `CARVIN1A`), carved doorway, twin colonnade columns (`COLUMN3`), and an oasis well basin (`FLORROK1` / `TRIM2A`).
+  - **World Foliage & Props**: Desert cacti and shrubs (`Plant5`, `Plant7`), ancient monk/Nali statues (`MonkStatue`, `NaliStatue`), ceremonial urns and vases (`Urn`, `Vase`), and desert boulders (`BigRock`, `Boulder`).
+  - **Armory & Items**: Rocket Launcher on temple roof, Flak Cannon on sand plateau, Sniper Rifle on canyon ridge, Shock Rifle at oasis, Minigun in temple hall, Body Armor, Shield Belt, Jump Boots, Health Pack, and MedBoxes.
+  - **Atmosphere & Pathing**: Blazing sun key (`Hue=25`, `Sat=180`) + desert dusk fill (`Hue=225`, `Sat=140`) with 15-node canyon/plateau AI network.
+
+- **🌌 Orbital Asteroid Outpost (`generate_ut99_orbital_asteroid_outpost`)**:
+  - **Scale**: 4096 x 4096 x 1536 low-gravity asteroid crater.
+  - **CSG Architecture**: Subtractive 16-sided cylindrical crater basin (`rClfFlr1x` / `mlbPipeWall7TES` / `NCld`), additive octagonal center landing pad (`rCFlr12x`), command habitation module with interior living quarters (`bmwall3` / `Mys_pan1` / `bmCeiling3`), airlock portal (`doorC2`), elevated comm relay platform with antenna mast (`rClfPlr4` / `rClfPlr5`), and access ramp.
+  - **Physics & Props**: Low gravity field (`ZoneGravity=(Z=-350)`), meteorite fragments (`BigRock`, `Boulder`), cargo containers and barrels (`Barrel`, `Chest`), and beacon lanterns (`Lantern`, `Lantern2`).
+  - **Armory & Items**: Sniper Rifle on comm mast, Redeemer on comm dais, Shock Rifle on landing pad, Flak Cannon on crater floor, Minigun at airlock, Shield Belt, Body Armor, Jump Boots, and MedBoxes.
+  - **Atmosphere & Pathing**: Deep space starfield lighting (`Hue=155`, `Sat=240`) + cyan comm beacons (`Hue=145`, `Sat=255`) with full low-gravity reachability graph.
+
+---
+
+### 🎨 Fixed: Texture Package Preloading (`OBJ LOAD`)
+
+- **Problem**: When importing `.t3d` PolyLists into UnrealEd 1 (`BRUSH IMPORT`), polygon textures defaulted to blank gray or `DefaultTexture` if the package had not been manually opened in the Texture Browser.
+- **Root Cause**: `PolysFactory` in UnrealEd requires package definitions loaded in active memory to bind texture names during `.t3d` parsing.
+- **Solution**: Injected `OBJ LOAD FILE="..\Textures\<Package>.utx" PACKAGE=<Package>` immediately following `MAP NEW`. All packages (`GenEarth`, `NaliCast`, `ShaneSky`, `Ancient`, `SkyBox`, `SpaceFX`, `UTtech1`, `UTtech2`) load into the Texture Browser prior to geometry carving.
+
+---
+
+### 🏗️ Saved & Finalized: 2-Stage CSG & Entity Synthesis Pipeline
+
+1. `MAP NEW` -> Resets level hierarchy.
+2. `OBJ LOAD FILE="..." PACKAGE=...` -> Loads all requisite `.utx` texture packages.
+3. `MAP IMPORT FILE="*Actors.t3d"` -> Places LevelInfo, ZoneInfo, PlayerStarts, Weapons, Pickups, 3D Decor Props, Lights, and PathNodes.
+4. `BRUSH MOVETO` + `BRUSH IMPORT` + `BRUSH SUBTRACT/ADD` -> Carves world terrain, rooms, bridges, forts, and towers.
+5. `MAP REBUILD` -> Compiles BSP solid node hierarchy.
+6. `LIGHT APPLY` -> Computes dynamic raytraced radiosity lighting.
+7. `PATHS BUILD` -> Computes AI reachability table and navigation network.
+8. `FLUSH` -> Synchronizes all 4 editor viewports.
+
+---
+
+### 🧪 Test Suite & Verification
+
+- **Total Unit Tests**: 42 passed in 0.45s (`AgentHarness/test_harness.py`).
+- **Coverage**: ConfigManager, FormulaEngine, ToolsSchema, NexusBridge, EngineController, PathingEngine, and VisionInspector.

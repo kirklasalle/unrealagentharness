@@ -17,8 +17,9 @@ See [`PROPOSAL_Valley_Fortress_Vision_UI_Reliability_Elevation.md`](PROPOSAL_Val
 ## Multi-Provider Model Configuration for Unreal Editor World Creation
 
 **Author:** Kirk LaSalle & Antigravity AI Architect  
-**Version:** v2.17.0  
+**Version:** v3.4.0  
 **Target Capabilities:** Procedural 3D Level Architecture, Tool Calling, UnrealScript Coding, and Viewport Vision  
+**Secret Hygiene:** API keys are never stored plaintext in tracked `config/llm_profiles.json`; keys are resolved dynamically at runtime from environment variables (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY`) or gitignored `config/llm_profiles.local.json`. Google Gemini requests transmit keys via `x-goog-api-key` headers rather than URL query strings.
 
 ---
 

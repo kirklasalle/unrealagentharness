@@ -24,12 +24,12 @@
     },
     "generation": {
       "type": "string",
-      "enum": ["UE1", "UE2", "UE2.5", "UE3", "UE4", "UE5"],
+      "enum": ["UE1", "UE2", "UE2.0", "UE2.5", "UE3", "UE4", "UE5"],
       "description": "Unreal Engine technological generation."
     },
     "category": {
       "type": "string",
-      "enum": ["Base Engine", "Game Mod (Total Conversion)", "Custom Environment"],
+      "enum": ["Base Engine", "Base Game Engine", "Game Mod (Total Conversion)", "Custom Environment"],
       "description": "Classification of the engine installation."
     },
     "root_dir": {

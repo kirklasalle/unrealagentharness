@@ -45,7 +45,11 @@ if "%PYTHON_EXE%"=="" (
     exit /b 1
 )
 
-:: 2. Check & Launch UnrealEd for UT99 GOTY
+:: 2. Run Supported Mods & Editor INI Preflight Guard (isolates inactive UTron EditPackages in UnrealTournament.ini)
+echo [*] Auditing UT99 GOTY INI ^& Supported Mods status...
+%PYTHON_EXE% -c "from core.config_manager import ConfigManager; ConfigManager().verify_and_initialize_engine('ut99_goty', force_recheck=True)"
+
+:: 3. Check & Launch UnrealEd for UT99 GOTY
 tasklist /fi "imagename eq UnrealEd.exe" 2>nul | findstr /i "UnrealEd.exe" >nul
 if !ERRORLEVEL! EQU 0 (
     echo [*] UnrealEd is already running and active.

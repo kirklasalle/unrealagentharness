@@ -31,6 +31,7 @@ class NexusBridge:
         self.agent_address = "unrealed+harness@.nexus"
         self.operator = "Kirk LaSalle"
         self.platform = "UnrealEngine"
+        self.telemetry_history: List[Dict[str, Any]] = []
 
         if self.is_available:
             logger.info(f"Connected to .nexus Post Office at: {self.nexus_root}")
@@ -99,3 +100,53 @@ class NexusBridge:
         """Emits an automated telemetry chirp for level build events."""
         chirp_text = f"[{engine_id.upper()}] {map_action}: {details} #unreal #harness"
         self.broadcast_chirp(chirp_text)
+
+    def broadcast_swarm_milestone(
+        self,
+        swarm_id: str,
+        role: str,
+        stage: str,
+        summary: str,
+        emit_live: bool = False,
+    ) -> Dict[str, Any]:
+        """Records a structured Chirpy swarm milestone and optionally broadcasts via `.nexus`."""
+        chirp_msg = f"[{swarm_id}:{role}] {stage} - {summary}"[:145]
+        event = {
+            "schema": "chirpy.swarm_milestone.v1",
+            "swarm_id": swarm_id,
+            "role": role,
+            "stage": stage,
+            "message": chirp_msg,
+            "timestamp": time.time(),
+            "dispatched_live": False,
+        }
+        if emit_live and self.is_available:
+            event["dispatched_live"] = self.broadcast_chirp(chirp_msg)
+        self.telemetry_history.append(event)
+        return event
+
+    def send_swarm_handoff(
+        self,
+        from_role: str,
+        to_role: str,
+        subject: str,
+        payload: Dict[str, Any],
+        emit_live: bool = False,
+    ) -> Dict[str, Any]:
+        """Builds an AMTP v3.0 inter-agent handoff envelope and optionally delivers via `.nexus`."""
+        envelope = {
+            "schema": "amtp.swarm_handoff.v3",
+            "from": f"{from_role}+uah@.nexus",
+            "to": f"{to_role}+uah@.nexus",
+            "subject": subject,
+            "payload": payload,
+            "timestamp": time.time(),
+            "dispatched_live": False,
+        }
+        if emit_live and self.is_available:
+            envelope["dispatched_live"] = self.send_agent_mail(
+                envelope["to"],
+                subject,
+                json.dumps(payload, indent=2),
+            )
+        return envelope

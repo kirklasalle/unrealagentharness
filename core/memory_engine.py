@@ -20,6 +20,8 @@ logger = get_logger("MemoryEngine", "memory_engine.log")
 class MemoryEngine:
     """Manages persistent SQLite memory, wisdom insights, telemetry, and dynamic knowledge base indexing."""
 
+    _SEED_VERSION = "uah_seed_v3.3.1"
+
     def __init__(self, db_path: Optional[str] = None):
         if db_path:
             self.db_path = Path(db_path)
@@ -30,20 +32,40 @@ class MemoryEngine:
             self.db_path = log_dir / "memory.db"
 
         self._init_db()
-        self._seed_foundational_wisdom()
-        self.seed_procedural_technology_graph()
-        self.seed_universal_knowledge_system()
+        if not self._is_seed_current():
+            with self._connection() as conn:
+                self._seed_foundational_wisdom(conn=conn)
+                self.seed_procedural_technology_graph(conn=conn)
+                self.seed_universal_knowledge_system(conn=conn)
+                conn.execute(
+                    "INSERT INTO schema_meta (key, value) VALUES ('seed_version', ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (self._SEED_VERSION,),
+                )
+                conn.commit()
         logger.info(f"MemoryEngine initialized with database at: '{self.db_path}'")
-
 
     @contextmanager
     def _connection(self) -> Generator[sqlite3.Connection, None, None]:
         conn = sqlite3.connect(str(self.db_path), timeout=10.0)
         conn.row_factory = sqlite3.Row
         try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.execute("PRAGMA busy_timeout=5000")
             yield conn
         finally:
             conn.close()
+
+    def _is_seed_current(self) -> bool:
+        try:
+            with self._connection() as conn:
+                row = conn.execute(
+                    "SELECT value FROM schema_meta WHERE key = 'seed_version'"
+                ).fetchone()
+                return bool(row and row["value"] == self._SEED_VERSION)
+        except Exception:
+            return False
 
     def _init_db(self) -> None:
         """Initializes tables for wisdom insights, build telemetry, knowledge base index, and session memory."""
@@ -128,10 +150,16 @@ class MemoryEngine:
                     PRIMARY KEY (source_id, relation, target_id)
                 )
             """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS schema_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+            """)
 
             conn.commit()
 
-    def _seed_foundational_wisdom(self) -> None:
+    def _seed_foundational_wisdom(self, conn: Optional[sqlite3.Connection] = None) -> None:
         """Seeds foundational architectural directives and crash-prevention wisdom."""
         seeds = [
             (
@@ -203,7 +231,7 @@ class MemoryEngine:
         ]
 
         for cat, title, content, tags in seeds:
-            self.record_wisdom(category=cat, title=title, content=content, tags=tags)
+            self.record_wisdom(category=cat, title=title, content=content, tags=tags, _conn=conn)
 
     # -------------------------------------------------------------------------
     # WISDOM MANAGEMENT & RETRIEVAL
@@ -215,21 +243,26 @@ class MemoryEngine:
         content: str,
         tags: str = "",
         confidence: float = 1.0,
+        _conn: Optional[sqlite3.Connection] = None,
     ) -> bool:
         """Records or updates an architectural insight or lesson in persistent memory."""
         now = time.time()
+        sql = """
+            INSERT INTO wisdom_insights (category, title, content, tags, confidence, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(category, title) DO UPDATE SET
+                content = excluded.content,
+                tags = excluded.tags,
+                confidence = excluded.confidence,
+                updated_at = excluded.updated_at
+        """
+        params = (category, title, content, tags, confidence, now, now)
         try:
+            if _conn is not None:
+                _conn.execute(sql, params)
+                return True
             with self._connection() as conn:
-                cursor = conn.cursor()
-                cursor.execute("""
-                    INSERT INTO wisdom_insights (category, title, content, tags, confidence, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(category, title) DO UPDATE SET
-                        content = excluded.content,
-                        tags = excluded.tags,
-                        confidence = excluded.confidence,
-                        updated_at = excluded.updated_at
-                """, (category, title, content, tags, confidence, now, now))
+                conn.execute(sql, params)
                 conn.commit()
                 return True
         except Exception as e:
@@ -332,20 +365,26 @@ class MemoryEngine:
         node_type: str,
         label: str,
         payload: Optional[Dict[str, Any]] = None,
+        _conn: Optional[sqlite3.Connection] = None,
     ) -> bool:
         """Upserts a durable graph node without storing secret material."""
         now = time.time()
+        sql = """
+            INSERT INTO graph_nodes (id, node_type, label, payload_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                node_type = excluded.node_type,
+                label = excluded.label,
+                payload_json = excluded.payload_json,
+                updated_at = excluded.updated_at
+        """
+        params = (node_id, node_type, label, json.dumps(payload or {}, sort_keys=True), now, now)
         try:
+            if _conn is not None:
+                _conn.execute(sql, params)
+                return True
             with self._connection() as conn:
-                conn.execute("""
-                    INSERT INTO graph_nodes (id, node_type, label, payload_json, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET
-                        node_type = excluded.node_type,
-                        label = excluded.label,
-                        payload_json = excluded.payload_json,
-                        updated_at = excluded.updated_at
-                """, (node_id, node_type, label, json.dumps(payload or {}, sort_keys=True), now, now))
+                conn.execute(sql, params)
                 conn.commit()
                 return True
         except Exception as e:
@@ -358,16 +397,22 @@ class MemoryEngine:
         relation: str,
         target_id: str,
         payload: Optional[Dict[str, Any]] = None,
+        _conn: Optional[sqlite3.Connection] = None,
     ) -> bool:
         """Upserts a typed relationship between durable graph nodes."""
+        sql = """
+            INSERT INTO graph_edges (source_id, relation, target_id, payload_json, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(source_id, relation, target_id) DO UPDATE SET
+                payload_json = excluded.payload_json
+        """
+        params = (source_id, relation, target_id, json.dumps(payload or {}, sort_keys=True), time.time())
         try:
+            if _conn is not None:
+                _conn.execute(sql, params)
+                return True
             with self._connection() as conn:
-                conn.execute("""
-                    INSERT INTO graph_edges (source_id, relation, target_id, payload_json, created_at)
-                    VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(source_id, relation, target_id) DO UPDATE SET
-                        payload_json = excluded.payload_json
-                """, (source_id, relation, target_id, json.dumps(payload or {}, sort_keys=True), time.time()))
+                conn.execute(sql, params)
                 conn.commit()
                 return True
         except Exception as e:
@@ -460,7 +505,7 @@ class MemoryEngine:
         )
         return self.record_graph_edge(f"build:{build_id}", "has_finding", finding_id) and ok
 
-    def seed_procedural_technology_graph(self) -> None:
+    def seed_procedural_technology_graph(self, conn: Optional[sqlite3.Connection] = None) -> None:
 
         """Seeds the permanent Graph Memory with the complete distilled Unreal Procedural Technology ontology."""
         nodes = [
@@ -557,10 +602,10 @@ class MemoryEngine:
         ]
 
         for node_id, node_type, label, payload in nodes:
-            self.record_graph_node(node_id, node_type, label, payload)
+            self.record_graph_node(node_id, node_type, label, payload, _conn=conn)
 
         for source_id, relation, target_id in edges:
-            self.record_graph_edge(source_id, relation, target_id)
+            self.record_graph_edge(source_id, relation, target_id, _conn=conn)
 
         logger.info(f"Graph Memory seeded with {len(nodes)} procedural technology nodes and {len(edges)} semantic edges.")
 
@@ -576,6 +621,7 @@ class MemoryEngine:
         parents: Optional[List[str]] = None,
         relations: Optional[List[Tuple[str, str, Dict[str, Any]]]] = None,
         confidence: float = 1.0,
+        _conn: Optional[sqlite3.Connection] = None,
     ) -> bool:
         """Registers a concept node into UKS memory with taxonomy and relational links."""
         payload = dict(attributes or {})
@@ -584,15 +630,15 @@ class MemoryEngine:
         if parents:
             payload["parents"] = parents
 
-        ok = self.record_graph_node(concept_id, category, label, payload)
+        ok = self.record_graph_node(concept_id, category, label, payload, _conn=_conn)
 
         if parents:
             for p_id in parents:
-                ok = self.record_graph_edge(concept_id, "subclass_of", p_id) and ok
+                ok = self.record_graph_edge(concept_id, "subclass_of", p_id, _conn=_conn) and ok
 
         if relations:
             for rel, target_id, edge_payload in relations:
-                ok = self.record_graph_edge(concept_id, rel, target_id, edge_payload) and ok
+                ok = self.record_graph_edge(concept_id, rel, target_id, edge_payload, _conn=_conn) and ok
 
         return ok
 
@@ -603,11 +649,12 @@ class MemoryEngine:
         target_id: str,
         weight: float = 1.0,
         payload: Optional[Dict[str, Any]] = None,
+        _conn: Optional[sqlite3.Connection] = None,
     ) -> bool:
         """Links two concepts with a typed semantic relation and weight."""
         edge_data = dict(payload or {})
         edge_data["weight"] = weight
-        return self.record_graph_edge(source_id, relation, target_id, edge_data)
+        return self.record_graph_edge(source_id, relation, target_id, edge_data, _conn=_conn)
 
     def uks_get_concept(self, concept_id: str) -> Optional[Dict[str, Any]]:
         """Retrieves a single concept node with its attributes, parents, children, and edges."""
@@ -863,7 +910,7 @@ class MemoryEngine:
             logger.error(f"Error exporting UKS JSON-LD: {e}")
             return {"@context": {}, "@graph": []}
 
-    def seed_universal_knowledge_system(self) -> None:
+    def seed_universal_knowledge_system(self, conn: Optional[sqlite3.Connection] = None) -> None:
         """Seeds the Universal Knowledge System (UKS) ontology across Architecture, 3D/Animation, Textures, and UnrealEd."""
         concepts = [
             # -----------------------------------------------------------------
@@ -1195,11 +1242,12 @@ class MemoryEngine:
                     "PF_NotSolid": 8,
                     "PF_Semisolid": 32,
                     "PF_Modulated": 64,
-                    "PF_FakeBackdrop": 4194304,
+                    "PF_FakeBackdrop": 128,
                     "PF_TwoSided": 256,
+                    "PF_Unlit": 4194304,
                     "PF_Portal": 67108864,
-                    "PF_Antiportal": 134217728,
-                    "PF_Unlit": 4194432,
+                    "PF_Mirrored": 134217728,
+                    "PF_FakeBackdrop_Unlit": 4194432,
                 },
                 None,
             ),
@@ -1270,6 +1318,75 @@ class MemoryEngine:
                 },
                 None,
             ),
+            # -----------------------------------------------------------------
+            # 5. Canonical World Test Images & 3D-Printer Pipeline Standards
+            # -----------------------------------------------------------------
+            (
+                "uks:world:valley_fortress",
+                "world_blueprint",
+                "The Valley (Valley Fortress — Builderbutton_valley_01.jpg)",
+                {
+                    "generator": "generate_ut99_verdant_mountain_valley",
+                    "alias": "generate_ut99_valley_fortress",
+                    "complete_t3d": "ValleyFortress_Complete.t3d",
+                    "actors_t3d": "ValleyActors.t3d",
+                    "key_landmarks": ["east_granite_bluff", "fortified_keep_conical_roofs", "lower_arched_stone_bridge_x", "upper_drawbridge_west_causeway", "dual_waterfalls", "west_watchtowers"],
+                    "verified_packages": ["GenEarth", "NaliCast", "ShaneDay", "SkyBox", "UTtech1", "GenFluid", "ShaneChurch", "Ancient"],
+                },
+                ["uks:arch:medieval_fortress"],
+            ),
+            (
+                "uks:world:moonbase_crater",
+                "world_blueprint",
+                "Moonbase (Moonbase Crater — Builderbutton_moonbase_01.jpg)",
+                {
+                    "generator": "generate_ut99_orbital_asteroid_outpost",
+                    "alias": "generate_ut99_moonbase_crater",
+                    "complete_t3d": "MoonbaseCrater_Complete.t3d",
+                    "actors_t3d": "AsteroidActors.t3d",
+                    "key_landmarks": ["nebula_earth_skybox", "crater_bowl_12_rim_peaks", "command_hub_geodesic_dome", "radial_habitat_arms", "east_starfighter_landing_pad", "foreground_grating_catwalk_pipelines"],
+                    "verified_packages": ["SpaceFX", "Starship", "ShaneSky", "GenEarth", "UTtech1", "UTtech2", "SkyBox"],
+                },
+                ["uks:arch:scifi_brutalism"],
+            ),
+            (
+                "uks:world:desert_ruins",
+                "world_blueprint",
+                "Desert (Desert Ruins — Builderbutton_desert_01.jpg)",
+                {
+                    "generator": "generate_ut99_desert_canyon_ruins",
+                    "alias": "generate_ut99_desert_ruins",
+                    "complete_t3d": "DesertRuins_Complete.t3d",
+                    "actors_t3d": "DesertActors.t3d",
+                    "key_landmarks": ["isolated_desert_skybox", "east_pharaonic_temple_staircases", "foreground_columned_pavilion", "north_canyon_arched_aqueduct", "west_2tier_colonnade_galleries", "twin_circular_oasis_wells"],
+                    "verified_packages": ["Egypt", "Ancient", "GenEarth", "GenFluid", "ShaneDay", "SkyBox", "ShaneChurch", "NaliCast"],
+                },
+                ["uks:arch:doric_order"],
+            ),
+            (
+                "uks:pipeline:3d_printer_monolithic_t3d",
+                "unrealed_technique",
+                "UnrealEd 3D-Printer Monolithic T3D & Self-Healing Standard",
+                {
+                    "standard": "UAH-3DP-v1",
+                    "atomic_import_pattern": "*_Complete.t3d",
+                    "validators": ["validate_t3d_geometry_watertight", "repair_t3d_file", "verify_and_self_heal_build"],
+                    "enforces": ["integer_grid_snapping", "outward_unit_normals", "zero_deprecated_textures", "grounded_foundations"],
+                },
+                ["uks:3d:csg_bsp_math"],
+            ),
+            (
+                "uks:ued:skybox_environment_showcase",
+                "unrealed_technique",
+                "UT99 5-Environment Skybox Showcase & Sky-Informed Lighting",
+                {
+                    "generator": "generate_ut99_skybox_environment",
+                    "presets": ["day", "night", "space", "alien", "hellfire"],
+                    "platform_size_uu": [1536, 1536, 128],
+                    "lighting_rig": ["PrimaryCelestialKeyLight", "SecondaryCelestialFillLight", "PlayerStartSkyGlow", "HorizonBounce_N/S/E/W"],
+                },
+                ["uks:ued:skybox_parallax", "uks:pipeline:3d_printer_monolithic_t3d"],
+            ),
         ]
 
         edges = [
@@ -1298,6 +1415,18 @@ class MemoryEngine:
             ("uks:ued:warp_zones", "connects_sectors", "uks:arch:spatial_sightlines"),
             ("uks:ued:skybox_parallax", "implements_rule", "procedural:celestial_skybox_parallax"),
             ("uks:ued:2d_shape_editor", "generates_geometry_for", "uks:arch:gothic_grammar"),
+
+            # Canonical World Test Images & 3D-Printer Pipeline relationships
+            ("uks:world:valley_fortress", "compiled_by", "uks:pipeline:3d_printer_monolithic_t3d"),
+            ("uks:world:moonbase_crater", "compiled_by", "uks:pipeline:3d_printer_monolithic_t3d"),
+            ("uks:world:desert_ruins", "compiled_by", "uks:pipeline:3d_printer_monolithic_t3d"),
+            ("uks:world:valley_fortress", "uses_material", "uks:mat:utx_package_architecture"),
+            ("uks:world:moonbase_crater", "uses_material", "uks:mat:utx_package_architecture"),
+            ("uks:world:desert_ruins", "uses_material", "uks:mat:utx_package_architecture"),
+            ("uks:pipeline:3d_printer_monolithic_t3d", "enforces_watertightness", "uks:3d:csg_bsp_math"),
+            ("uks:ued:skybox_environment_showcase", "extends", "uks:ued:skybox_parallax"),
+            ("uks:ued:skybox_environment_showcase", "compiled_by", "uks:pipeline:3d_printer_monolithic_t3d"),
+            ("uks:ued:skybox_environment_showcase", "uses_material", "uks:mat:utx_package_architecture"),
         ]
 
         for concept_id, category, label, attrs, parents in concepts:
@@ -1307,10 +1436,11 @@ class MemoryEngine:
                 label=label,
                 attributes=attrs,
                 parents=parents,
+                _conn=conn,
             )
 
         for src, rel, tgt in edges:
-            self.uks_link_concepts(src, rel, tgt)
+            self.uks_link_concepts(src, rel, tgt, _conn=conn)
 
         logger.info(
             f"Universal Knowledge System (UKS) seeded successfully with {len(concepts)} master concepts and {len(edges)} ontology links."
@@ -1337,28 +1467,27 @@ class MemoryEngine:
         indexed_count = 0
         now = time.time()
 
-        for md_file in target_dir.glob("*.md"):
-            try:
-                content = md_file.read_text(encoding="utf-8", errors="ignore")
-                title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
-                title = title_match.group(1).strip() if title_match else md_file.stem
+        with self._connection() as conn:
+            cursor = conn.cursor()
+            for md_file in target_dir.glob("*.md"):
+                try:
+                    content = md_file.read_text(encoding="utf-8", errors="ignore")
+                    title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
+                    title = title_match.group(1).strip() if title_match else md_file.stem
 
-                # Extract first paragraph as summary
-                paragraphs = [p.strip() for p in content.split("\n\n") if p.strip() and not p.strip().startswith("#")]
-                summary = paragraphs[0][:300] if paragraphs else ""
+                    paragraphs = [p.strip() for p in content.split("\n\n") if p.strip() and not p.strip().startswith("#")]
+                    summary = paragraphs[0][:300] if paragraphs else ""
 
-                category = "guide"
-                if "AUDIT" in md_file.name.upper():
-                    category = "audit"
-                elif "SPECIFICATION" in md_file.name.upper():
-                    category = "specification"
-                elif "REFERENCE" in md_file.name.upper():
-                    category = "reference"
-                elif "KNOWLEDGEBASE" in md_file.name.upper():
-                    category = "knowledgebase"
+                    category = "guide"
+                    if "AUDIT" in md_file.name.upper():
+                        category = "audit"
+                    elif "SPECIFICATION" in md_file.name.upper():
+                        category = "specification"
+                    elif "REFERENCE" in md_file.name.upper():
+                        category = "reference"
+                    elif "KNOWLEDGEBASE" in md_file.name.upper():
+                        category = "knowledgebase"
 
-                with self._connection() as conn:
-                    cursor = conn.cursor()
                     cursor.execute("""
                         INSERT INTO knowledge_documents (file_path, title, category, summary, content, indexed_at)
                         VALUES (?, ?, ?, ?, ?, ?)
@@ -1369,10 +1498,10 @@ class MemoryEngine:
                             content = excluded.content,
                             indexed_at = excluded.indexed_at
                     """, (str(md_file), title, category, summary, content, now))
-                    conn.commit()
                     indexed_count += 1
-            except Exception as e:
-                logger.error(f"Error indexing doc file '{md_file.name}': {e}")
+                except Exception as e:
+                    logger.error(f"Error indexing doc file '{md_file.name}': {e}")
+            conn.commit()
 
         logger.info(f"Indexed {indexed_count} knowledge base documents into memory database.")
         return indexed_count

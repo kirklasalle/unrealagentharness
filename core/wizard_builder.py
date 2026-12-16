@@ -48,6 +48,7 @@ class UnrealWizardBuilder:
             "translator_messages": [
                 "SECURITY ALERT: 'Intruder detected in Sector 4 Sub-Deck. Energy barriers activated. Release Trooper squads.'",
                 "TACTICAL LOG: 'Reactor overload in T-minus 10 minutes. Escape pods jettisoned by order of Queen Skaarj.'",
+                "SUB-CRYPT OVERRIDE: 'Auxiliary Plasma Conduit accessed beneath Queen's Containment Deck. Proceed with extreme caution.'",
             ],
             "creatures": ["UnrealI.SkaarjTrooper", "UnrealI.SkaarjOfficer", "UnrealI.SkaarjGunner", "UnrealShare.Pupae"],
             "weapons": ["UnrealShare.Razorjack", "UnrealShare.Eightball", "UnrealShare.FlakCannon", "UnrealShare.Rifle"],
@@ -59,6 +60,7 @@ class UnrealWizardBuilder:
             "translator_messages": [
                 "NALI SCROLL: 'High above the clouds, the Bell Tower rings for those who fall to the Skaarj guards.'",
                 "PRISON LOG: 'Cell Block B sealed. Lever mechanism located in the cemetery crypts.'",
+                "MONASTERY CRYPT: 'Beneath the bell-tower altar lies the hidden catacomb passage to the mountain bridge.'",
             ],
             "creatures": ["UnrealShare.Nali", "UnrealShare.Brute", "UnrealI.Krall", "UnrealI.KrallElite"],
             "weapons": ["UnrealShare.Automag", "UnrealShare.Stinger", "UnrealShare.Eightball", "UnrealShare.ASMD"],
@@ -187,9 +189,11 @@ class UnrealWizardBuilder:
                 p_idx += 1
 
         if include_secret_crypt:
+            msgs = preset.get("translator_messages") or ["Ancient sanctuary inscription."]
+            secret_msg = msgs[2] if len(msgs) > 2 else msgs[-1]
             actors.extend([
                 # Secret Crypt Lore & Slith Guard
-                f"Begin Actor Class=UnrealShare.TranslatorEvent Name=StoryLog_Secret\n    Location=(X=0,Y=2816,Z=-260)\n    Message=\"{preset['translator_messages'][2]}\"\nEnd Actor",
+                f"Begin Actor Class=UnrealShare.TranslatorEvent Name=StoryLog_Secret\n    Location=(X=0,Y=2816,Z=-260)\n    Message=\"{secret_msg}\"\nEnd Actor",
                 "Begin Actor Class=UnrealShare.Slith Name=Slith_Crypt_Beast\n    Location=(X=0,Y=2816,Z=-260)\nEnd Actor",
                 "Begin Actor Class=UnrealShare.Eightball Name=Rocket_Crypt_Reward\n    Location=(X=0,Y=2900,Z=-260)\nEnd Actor",
                 "Begin Actor Class=Engine.Light Name=Light_Crypt\n    Location=(X=0,Y=2816,Z=-100)\n    LightBrightness=160\n    LightRadius=42\n    LightHue=85\n    LightSaturation=220\n    LightType=LT_Pulse\nEnd Actor",

@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "unrealed99-mcp": {
+      "command": "D:\\Projects\\GameDevelopment\\unrealagentharness\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "server.mcp_unrealed",
+        "--root",
+        "D:\\Projects\\GameDevelopment\\unrealagentharness",
+        "--root",
+        "G:\\UnrealTournament",
+        "--log",
+        "D:\\Projects\\GameDevelopment\\unrealagentharness\\logs\\mcp_unrealed_audit.jsonl"
+      ],
+      "env": {
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUTF8": "1",
+        "UAH_MCP_STDIO": "1"
+      }
+    }
+  }
+}

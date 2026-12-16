@@ -4,6 +4,7 @@ Checks remote GitHub repository releases and commits, downloads updates,
 preserves local user configs, and applies updates with verified integrity.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -160,10 +161,15 @@ class UpdateEngine:
 
     @classmethod
     def apply_update(
-        cls, progress_cb: Optional[Callable[[str, int], None]] = None
+        cls,
+        progress_cb: Optional[Callable[[str, int], None]] = None,
+        expected_sha256: Optional[str] = None,
+        allow_unverified: bool = False,
     ) -> Dict[str, Any]:
         """
         Intelligently downloads and applies updates while backing up configuration.
+        ZIP fallback requires an expected SHA-256 digest unless `allow_unverified=True`,
+        and rejects any Zip-Slip path traversal entries before extraction.
         """
         result = {
             "success": False,
@@ -229,22 +235,46 @@ class UpdateEngine:
                     with urllib.request.urlopen(req, timeout=30.0) as response:
                         chunk_size = 65536  # 64 KB chunks
                         bytes_downloaded = 0
+                        digest = hashlib.sha256()
                         with open(tmp_zip, "wb") as out_file:
                             while True:
                                 chunk = response.read(chunk_size)
                                 if not chunk:
                                     break
+                                digest.update(chunk)
                                 out_file.write(chunk)
                                 bytes_downloaded += len(chunk)
+                        actual_sha = digest.hexdigest().lower()
                         logger.info(
-                            f"Downloaded {bytes_downloaded:,} bytes to {tmp_zip.name}"
+                            f"Downloaded {bytes_downloaded:,} bytes to {tmp_zip.name} (sha256={actual_sha})"
+                        )
+
+                    if expected_sha256:
+                        exp = str(expected_sha256).strip().lower()
+                        if actual_sha != exp:
+                            raise ValueError(
+                                f"Update archive SHA-256 mismatch: expected {exp}, got {actual_sha}."
+                            )
+                    elif not allow_unverified:
+                        raise PermissionError(
+                            "Refusing unverified ZIP update without expected_sha256 checksum; "
+                            "verify release digest or update via signed git clone."
                         )
 
                     if progress_cb:
                         progress_cb("Extracting and applying updated files...", 70)
 
+                    extract_root = Path(tmp_dir).resolve()
                     with zipfile.ZipFile(tmp_zip, "r") as z:
-                        z.extractall(tmp_dir)
+                        for info in z.infolist():
+                            member_name = info.filename
+                            if member_name.startswith(("/", "\\")) or ":" in member_name:
+                                raise ValueError(f"Blocked unsafe ZIP member path: {member_name}")
+                            target_member = (extract_root / member_name).resolve()
+                            if target_member != extract_root and extract_root not in target_member.parents:
+                                raise ValueError(f"Zip-Slip traversal detected in update archive: {member_name}")
+                        for info in z.infolist():
+                            z.extract(info, extract_root)
 
                     extracted_root = next(Path(tmp_dir).glob("unrealagentharness*"), None)
                     if extracted_root and extracted_root.is_dir():

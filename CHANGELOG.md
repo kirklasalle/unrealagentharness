@@ -2,6 +2,27 @@
 
 All notable changes, architectural enhancements, and procedural world-building procedures are documented in this file.
 
+## [v3.4.0] — `unrealed99-mcp`, 3D-Printer Watertight T3D Pipeline, Phases 3–5 & Security Hardening (2026-12-16)
+
+- **3D-Printer Monolithic T3D Pipeline & Watertight Validator (`core/t3d_validator.py`, `core/ue1_constants.py`):**
+  - Centralized canonical UE1 `EPolyFlags` (`PF_FakeBackdrop = 128`, `PF_Portal = 67108864`, `SKY_BACKDROP_FLAGS = 4194432`, `ZONE_PORTAL_FLAGS = 67108873`, `WATER_PORTAL_FLAGS = 67108876`, `GODRAY_SHEET_FLAGS = 12`) in `core/ue1_constants.py`.
+  - Upgraded 1-button UT99 world builders (`Valley Fortress`, `Desert Ruins`, `Moonbase Crater`) with watertight Newell normal validation, coplanarity/convexity verification, directed half-edge manifold closure (`_check_brush_manifold`), automatic texture/vertex self-healing (`repair_t3d_file`), and live 4-viewport verification captures.
+- **Dedicated `unrealed99-mcp` MCP Server (`server/mcp_unrealed.py`, `launch_mcp_unrealed99.bat`):**
+  - Implemented MCP `2025-11-25` / `2024-11-05` JSON-RPC 2.0 over both stdio and authenticated Streamable HTTP (`POST /mcp`).
+  - Exposes 7 fused tools (`ue_status`, `ue_inspect`, `ue_build`, `ue_exec`, `ue_tx`, `ue_capture`, `ue_playtest`), 4 zero-token Resources (`uah://presets/catalog`, `uah://textures/ut99`, `uah://covenant/laws`, `uah://academy/lessons`), and 3 Prompts (`build_verified_arena`, `audit_t3d_map`, `synthesize_semisolid_prop`).
+  - Added early `UAH_MCP_STDIO=1` logging isolation, symlink-safe `--root` path sandboxing (`PathSandbox`), strict `--read-only` enforcement, multiline destructive-command guarding, and append-only JSONL audit logging.
+- **Layer A Level Critic, Offline Quad Renderer, Pluggable Drivers & OldUnreal 469e Native Bridge:**
+  - Added `T3DSceneGraph`, delta-first `SceneDeltaTracker`, `LayerALevelCritic` (17x39 UT99 Scout capsule fit, floor grounding, skybox pairing, 700 UU `PathNode` gaps, pairwise contacts, spatial assertions), and relational layout helpers (`place_on_floor`, `align_to_wall`, `connect_portal`) in `core/t3d_inspector.py`.
+  - Added zero-GPU 4-view Pillow PNG renderer (`core/t3d_renderer.py`), iterative lighting/contrast `VisualArtDirector` (`core/art_director.py`), spatial HOM void-border tearing checks (`core/vision_inspector.py`), and `ValleyBlockoutGate` / `SkyboxAcceptanceGate` / `RuntimeQACertifier` (`core/runtime_qa.py`).
+  - Added `BaseEngineDriver` hierarchy (`UE1Win32Driver`, `UE2Win32Driver`, `UE5MCPDriver` with 3xx redirect blocking, `UE1NativeBridgeDriver`) and optional 32-bit C++ `UahEditorBridge.dll` (`BCryptGenRandom` bearer handshake, user-only SDDL pipe DACL, `MainThreadDispatcher`) + `UahAuditCommandlet.uc`.
+  - Added MIT-safe `ScultaSidecar` (`allow_npx_fallback=False` default, 5 curated recipes) and UT99 `_d.3d`/`_a.3d` + `.uc` Vertex Mesh compiler (`core/ut99_mesh_compiler.py`).
+- **Phases 3–5 (Swarm, Headless CI + Bot QA, Cross-Engine Transpiler):**
+  - Added `LevelDesignSwarm` (`core/swarm_orchestrator.py`), headless CLI (`tools/uah_build.py`, `uah-build.bat`), `BotSimulationQA` log analyzer & heatmap PNG renderer (`core/bot_qa_simulator.py`), and `UniversalLevelTranspiler` (`core/level_transpiler.py`) with corrected inverted UE1 `LightSaturation` and inward `CSG_Subtract` `.obj` export.
+- **Security, Persistence & Reliability Remediations:**
+  - Removed hardcoded secrets from `config/llm_profiles.json`; added environment-variable resolution and gitignored `config/llm_profiles.local.json`; moved Gemini auth from query string to `x-goog-api-key` headers; locked FastAPI CORS to loopback and enforced CSPRNG Bearer authentication (`app.state.api_token`) on HTTP, `/mcp`, and `/ws/logs`.
+  - Removed `shell=True` in `EngineController.launch_editor()`; added SHA-256 + Zip-Slip verification in `UpdateEngine.apply_update()`; enabled SQLite WAL + schema-versioned batch seeding in `MemoryEngine`; normalized nested `config/engines/*.toml` overlays without dirtying `engine_profiles.json`.
+  - Expanded automated verification to **177 passing tests** (`140` in `test_harness.py` + `37` across `tests/test_*.py`).
+
 ## [v3.3.0] — Universal Knowledge System (UKS) Cognitive Graph Memory, 4-Pillar Expertise & Jev Model Integration (2026-10-25)
 
 - **Universal Knowledge System (UKS) Cognitive Graph Memory**:

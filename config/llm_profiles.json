@@ -50,7 +50,7 @@
       "name": "OpenRouter (Universal AI Gateway)",
       "provider": "openrouter",
       "base_url": "https://openrouter.ai/api/v1",
-      "api_key": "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",
+      "api_key": "",
       "model": "anthropic/claude-opus-5-fast",
       "temperature": 0.2,
       "max_tokens": 4096,
